@@ -291,6 +291,17 @@ body {
   pointer-events: none;
 }
 
+.chapter-nav-list-wrap {
+  --chapter-nav-fade-size: 10px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 20px 0 0;
+}
+
 .chapter-nav-list {
   display: flex;
   flex-direction: column;
@@ -298,9 +309,35 @@ body {
   min-height: 0;
   overflow-y: auto;
   gap: 4px;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0 20px;
   list-style: none;
+}
+
+/* Right-inset matches .chapter-nav-list's padding, so the fade never covers the scrollbar */
+.chapter-nav-fade-top,
+.chapter-nav-fade-bottom {
+  position: absolute;
+  left: 0;
+  right: 20px;
+  height: var(--chapter-nav-fade-size);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chapter-nav-fade-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--color-background), transparent);
+}
+
+.chapter-nav-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--color-background), transparent);
+}
+
+.chapter-nav-fade-top.is-visible,
+.chapter-nav-fade-bottom.is-visible {
+  opacity: 1;
 }
 
 .chapter-nav-row {
