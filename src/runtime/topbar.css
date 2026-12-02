@@ -21,7 +21,23 @@
   background: var(--color-divider);
 }
 
-.topbar-label {
+.topbar-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-crumb {
+  font-size: 18px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.topbar-crumb:is(a):hover {
+  color: var(--color-text-primary);
+}
+
+.topbar-crumb-separator {
   font-size: 18px;
   color: var(--color-text-secondary);
 }

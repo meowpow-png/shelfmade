@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, type EditorChapter } from '@/client/Editor'
+import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
 
@@ -40,9 +40,31 @@ if (editorContainer) {
   mountEditor(editorContainer, chapterNavContainer, activityBarContainer)
 }
 
+const booksCrumb = document.querySelector<HTMLAnchorElement>('a.topbar-crumb')
+
+if (booksCrumb) {
+  wireBooksCrumb(booksCrumb)
+}
+
 // Self-accepting avoids Vite's full-page-reload fallback on chapter/config changes
 if (import.meta.hot) {
   import.meta.hot.accept()
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate listeners on the same link
+function wireBooksCrumb(link: HTMLAnchorElement) {
+  const hot = import.meta.hot
+  if (hot) {
+    if (hot.data.booksCrumbWired) return
+    hot.data.booksCrumbWired = true
+  }
+
+  link.addEventListener('click', (event) => {
+    event.preventDefault()
+    flushPendingSave().finally(() => {
+      window.location.href = link.href
+    })
+  })
 }
 
 // Cached on hot.data to avoid recreating roots on every remount.

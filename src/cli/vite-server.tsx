@@ -801,7 +801,7 @@ async function serveBookPage(server: ViteDevServer, root: string, slug: string, 
     __SHELFMADE_LANG__: book.lang,
     __SHELFMADE_TITLE__: book.documentTitle,
     __SHELFMADE_BOOK_ROOT__: body,
-    __SHELFMADE_TOPBAR__: renderTopbar('Visual Editor'),
+    __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books', href: '/' }, { label: 'Visual Editor' }]),
     // path is the save route's write target - server-side only, never sent to the browser
     __SHELFMADE_CHAPTERS_JSON__: JSON.stringify(
       book.chapters.map(({ slug, title, content }) => ({ slug, title, content })),
@@ -885,7 +885,7 @@ async function serveIndexPage(server: ViteDevServer, root: string, url: string) 
   const template = readFileSync(resolve(SRC_DIR, 'client/index.html'), 'utf-8')
 
   const html = fillTemplate(template, {
-    __SHELFMADE_TOPBAR__: renderTopbar('Books'),
+    __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books' }]),
     __SHELFMADE_BOOKS_ROOT__: renderIndexBody(books),
     __SHELFMADE_BOOKS_JSON__: JSON.stringify(books),
     __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/index-page.tsx')}`,

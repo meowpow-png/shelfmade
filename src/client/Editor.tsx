@@ -72,6 +72,59 @@ function getConflictStore(): ReturnType<typeof createConflictStore> {
   return (moduleConflictStore ??= createConflictStore())
 }
 
+interface ActiveChapter {
+  slug: string
+  frontmatter: string
+  lastSynced: string
+  // Carried here so flushPendingSave can reach it outside any component instance
+  bookSlug: string
+}
+
+// flushPendingSave reaches this from outside any Editor instance, so it can't be a useRef
+let moduleActiveChapterCell: { current: ActiveChapter | undefined } | undefined
+
+function getActiveChapterCell(): { current: ActiveChapter | undefined } {
+  if (hot) return (hot.data.activeChapterCell ??= { current: undefined })
+  return (moduleActiveChapterCell ??= { current: undefined })
+}
+
+let moduleSaveTimerCell: { current: ReturnType<typeof setTimeout> | undefined } | undefined
+
+function getSaveTimerCell(): { current: ReturnType<typeof setTimeout> | undefined } {
+  if (hot) return (hot.data.saveTimerCell ??= { current: undefined })
+  return (moduleSaveTimerCell ??= { current: undefined })
+}
+
+function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) {
+  const activeChapterCell = getActiveChapterCell()
+  return fetch(`/books/${bookSlug}/chapters/${chapterSlug}`, { method: 'PUT', body: content })
+    .then(() => {
+      // Guards against a save landing after the user has already switched chapters
+      if (activeChapterCell.current?.slug === chapterSlug) {
+        activeChapterCell.current.lastSynced = content
+      }
+    })
+    .catch((error: unknown) => console.error(`Failed to save chapter "${chapterSlug}":`, error))
+}
+
+export function flushPendingSave(): Promise<void> {
+  const active = getActiveChapterCell().current
+  const saveTimerCell = getSaveTimerCell()
+  if (!active || saveTimerCell.current === undefined) return Promise.resolve()
+
+  clearTimeout(saveTimerCell.current)
+  saveTimerCell.current = undefined
+
+  const view = getEditorViewCache().get(active.slug)
+  if (!view) return Promise.resolve()
+
+  return saveChapterNow(
+    active.bookSlug,
+    active.slug,
+    active.frontmatter + view.state.doc.toString(),
+  )
+}
+
 export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
   const selectedChapterStore = getSelectedChapterStore()
   const selectedSlug = useSyncExternalStore(
@@ -93,24 +146,11 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
   }, [chapters, selectedSlug])
 
   // Only the selected chapter is ever mounted, so only it can have a pending save or conflict
-  const activeChapterRef = useRef<
-    { slug: string; frontmatter: string; lastSynced: string } | undefined
-  >(undefined)
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const activeChapterRef = getActiveChapterCell()
+  const saveTimerRef = getSaveTimerCell()
 
   const conflictStore = getConflictStore()
   const conflictContent = useSyncExternalStore(conflictStore.subscribe, conflictStore.getSnapshot)
-
-  function saveChapterNow(chapterSlug: string, content: string) {
-    return fetch(`/books/${bookSlug}/chapters/${chapterSlug}`, { method: 'PUT', body: content })
-      .then(() => {
-        // Guards against a save landing after the user has already switched chapters
-        if (activeChapterRef.current?.slug === chapterSlug) {
-          activeChapterRef.current.lastSynced = content
-        }
-      })
-      .catch((error: unknown) => console.error(`Failed to save chapter "${chapterSlug}":`, error))
-  }
 
   // Flushes the outgoing chapter's pending save before adopting the new baseline
   useEffect(() => {
@@ -133,13 +173,15 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
       saveTimerRef.current = undefined
       // Already discarded (and undefined) if previous was just deleted - nothing to flush
       const view = getEditorViewCache().get(previous.slug)
-      if (view) saveChapterNow(previous.slug, previous.frontmatter + view.state.doc.toString())
+      if (view)
+        saveChapterNow(bookSlug, previous.slug, previous.frontmatter + view.state.doc.toString())
     }
 
     activeChapterRef.current = {
       slug: selectedChapter.slug,
       frontmatter: splitFrontmatter(selectedChapter.content).frontmatter,
       lastSynced: selectedChapter.content,
+      bookSlug,
     }
     conflictStore.set(undefined)
     // activeChapterRef/saveTimerRef/conflictStore/saveChapterNow are stable, not render inputs
@@ -152,7 +194,10 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
     const content = active.frontmatter + body
 
     clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(() => saveChapterNow(active.slug, content), saveDebounceMs)
+    saveTimerRef.current = setTimeout(
+      () => saveChapterNow(bookSlug, active.slug, content),
+      saveDebounceMs,
+    )
   }
 
   function loadExternalChanges() {
