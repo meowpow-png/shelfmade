@@ -14,6 +14,8 @@ services:
     volumes:
       - claude-home:/home/dev/web
       - .:/workspace:z
+    environment:
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
     stdin_open: true
     tty: true
 
