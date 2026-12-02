@@ -17,7 +17,14 @@ import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 
-import { resolveBooksViaVite, withOrder, withOrderLock, withTitle } from '@/engine/books'
+import {
+  readBookData,
+  resolveBooksViaVite,
+  withOrder,
+  withOrderLock,
+  withTitle,
+  writeBookData,
+} from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
 
@@ -386,6 +393,21 @@ export async function startViteServer(root: string, port: number): Promise<ViteD
   })
 
   server.middlewares.use((request, response, next) => {
+    const match =
+      request.method === 'PUT' ? /^\/books\/([^/]+)\/title$/.exec(request.url ?? '') : null
+    const [, slug] = match ?? []
+
+    if (slug === undefined) {
+      next()
+      return
+    }
+
+    renameBook(server, root, slug, request, response).catch((error: unknown) =>
+      next(error instanceof Error ? error : new Error(String(error))),
+    )
+  })
+
+  server.middlewares.use((request, response, next) => {
     const match = request.method === 'DELETE' ? /^\/books\/([^/]+)$/.exec(request.url ?? '') : null
     const [, slug] = match ?? []
 
@@ -690,6 +712,42 @@ async function createBook(root: string, request: IncomingMessage, response: Serv
   writeFileSync(join(booksDir, slug, 'book.json'), `${JSON.stringify({ title }, null, 2)}\n`)
 
   response.statusCode = 201
+  response.setHeader('Content-Type', 'application/json')
+  response.end(JSON.stringify({ slug, title }))
+}
+
+async function renameBook(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const books = await resolveBooksViaVite(server, root)
+  const book = books.find((candidate) => candidate.slug === slug)
+
+  if (!book) {
+    response.statusCode = 404
+    response.end('Not found')
+    return
+  }
+
+  const title = (await readRequestBody(request)).trim()
+
+  if (title === '') {
+    response.statusCode = 400
+    response.end('Title is required')
+    return
+  }
+  if (title.length > MAX_TITLE_LENGTH) {
+    response.statusCode = 400
+    response.end(`Title must be ${MAX_TITLE_LENGTH} characters or fewer`)
+    return
+  }
+
+  writeBookData(book.dir, { ...readBookData(book.dir), title })
+
+  response.statusCode = 200
   response.setHeader('Content-Type', 'application/json')
   response.end(JSON.stringify({ slug, title }))
 }

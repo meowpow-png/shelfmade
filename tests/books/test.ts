@@ -36,6 +36,7 @@ interface BookCreateServerFixture {
 interface BooksPageServerFixture {
   baseURL: string
   delete: (slug: string) => Promise<APIResponse>
+  rename: (slug: string, title: string) => Promise<APIResponse>
   sandbox: BookSandbox
 }
 
@@ -151,6 +152,7 @@ export const test = base.extend<BookFixtures>({
           await provide({
             baseURL,
             delete: (slug) => request.delete(`${baseURL}/books/${slug}`),
+            rename: (slug, title) => request.put(`${baseURL}/books/${slug}/title`, { data: title }),
             sandbox,
           })
         } finally {

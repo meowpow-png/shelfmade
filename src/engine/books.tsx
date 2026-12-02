@@ -42,7 +42,7 @@ export function readBookData(dir: string): BookData {
   return JSON.parse(readFileSync(path, 'utf-8')) as BookData
 }
 
-function writeBookData(dir: string, data: BookData): void {
+export function writeBookData(dir: string, data: BookData): void {
   writeFileSync(join(dir, BOOK_DATA_FILE), `${JSON.stringify(data, null, 2)}\n`)
 }
 

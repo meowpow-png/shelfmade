@@ -79,10 +79,22 @@ body {
 }
 
 .book-row-title {
-  margin: 0;
+  margin: -2px -6px;
+  padding: 2px 6px;
   font-size: 24px;
   font-weight: 700;
   color: var(--color-text-primary);
+}
+
+.book-row-rename {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-family: inherit;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .book-row-path {
