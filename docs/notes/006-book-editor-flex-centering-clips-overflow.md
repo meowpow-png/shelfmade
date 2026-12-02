@@ -1,4 +1,4 @@
-# Note: Flex Centering Clips Overflowing Preview Content
+# Note: Flex centering clips overflowing preview content
 
 ## Context
 

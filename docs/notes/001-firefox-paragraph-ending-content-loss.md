@@ -1,4 +1,4 @@
-# Note: Firefox Paragraph-Ending Content Loss
+# Note: Firefox paragraph-ending content loss
 
 ## Context
 

@@ -1,4 +1,4 @@
-# Note: preview remount debounce dead end
+# Note: Preview remount debounce dead end
 
 ## Context
 

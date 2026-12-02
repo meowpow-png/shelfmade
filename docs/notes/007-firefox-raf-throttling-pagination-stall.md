@@ -1,4 +1,4 @@
-# Note: firefox rAF throttling pagination stall
+# Note: Firefox rAF throttling pagination stall
 
 ## Context
 

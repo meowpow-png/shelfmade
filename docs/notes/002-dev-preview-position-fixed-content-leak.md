@@ -1,4 +1,4 @@
-# Note: Dev-Preview Truncation from a Hidden Staging Container Leak
+# Note: Dev-preview truncation from a hidden staging container leak
 
 ## Context
 

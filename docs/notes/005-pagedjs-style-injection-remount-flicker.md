@@ -1,4 +1,4 @@
-# Note: pagedjs style injection remount flicker
+# Note: Pagedjs style injection remount flicker
 
 ## Context
 

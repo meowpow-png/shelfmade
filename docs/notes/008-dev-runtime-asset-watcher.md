@@ -1,4 +1,4 @@
-# Note: dev runtime asset watcher
+# Note: Dev runtime asset watcher
 
 ## Context
 

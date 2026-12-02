@@ -1,4 +1,4 @@
-# Note: Vite Dev-Server CSS Serving Gotchas
+# Note: Vite dev-server CSS serving gotchas
 
 ## Context
 
