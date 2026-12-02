@@ -90,11 +90,9 @@ body {
   width: 100%;
   box-sizing: border-box;
   border: none;
-  border-radius: 6px;
-  background: var(--color-surface);
+  appearance: none;
   font-family: inherit;
   outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .book-row-path {

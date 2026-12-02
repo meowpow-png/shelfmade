@@ -361,7 +361,7 @@ body {
   transition: background-color 0.1s ease;
 }
 
-.chapter-nav-item:focus-visible {
+.chapter-nav-item:focus-visible:not(.chapter-nav-rename) {
   box-shadow: var(--focus-ring);
 }
 
@@ -382,9 +382,8 @@ body {
 }
 
 .chapter-nav-rename {
-  background: var(--color-surface);
+  appearance: none;
   outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .row-menu-trigger {
