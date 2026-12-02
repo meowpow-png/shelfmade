@@ -169,6 +169,9 @@ export default defineBookConfig({
 })
 ```
 
+> [!NOTE]
+> `book.config.ts` is yours to edit directly. The visual editor only manages chapter content, not this file, so custom components and layout changes always happen here in code.
+
 | Field        | Default                     | Description                                                                  |
 | ------------ | --------------------------- | ---------------------------------------------------------------------------- |
 | `components` | none                        | Components for this book's MDX content, merged over the project's shared map |
