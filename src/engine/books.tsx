@@ -36,10 +36,14 @@ interface BookData {
   pageFormat?: PageFormat
 }
 
-function readBookData(dir: string): BookData {
+export function readBookData(dir: string): BookData {
   const path = join(dir, BOOK_DATA_FILE)
   if (!existsSync(path)) return {}
   return JSON.parse(readFileSync(path, 'utf-8')) as BookData
+}
+
+function writeBookData(dir: string, data: BookData): void {
+  writeFileSync(join(dir, BOOK_DATA_FILE), `${JSON.stringify(data, null, 2)}\n`)
 }
 
 // Mirrors resolveBooks, but loads the config through Vite's SSR module graph
@@ -48,18 +52,24 @@ export async function resolveBooksViaVite(server: ViteDevServer, root: string): 
   const config = await loadConfigViaVite(server, root)
   return resolveBooks(config, root, {
     backfillOrder: true,
+    backfillBookData: true,
     loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
   })
 }
 
-// backfillOrder is dev-server only - a build must never write to source content
+// backfillOrder and backfillBookData are dev-server only - a build must never write to source content
 export async function resolveBooks(
   config: ShelfmadeConfig,
   root: string,
   {
     backfillOrder = false,
+    backfillBookData = false,
     loadBookConfig = (dir) => loadBookConfigEsbuild(root, dir),
-  }: { backfillOrder?: boolean; loadBookConfig?: BookConfigLoader } = {},
+  }: {
+    backfillOrder?: boolean
+    backfillBookData?: boolean
+    loadBookConfig?: BookConfigLoader
+  } = {},
 ): Promise<Book[]> {
   const booksDir = resolve(root, 'books')
   const slugs = existsSync(booksDir)
@@ -75,6 +85,9 @@ export async function resolveBooks(
       const components = { ...config.components, ...bookConfig?.components }
       const chapters = await readChapters(contentDir, components, backfillOrder)
       const title = bookData.title ?? humanize(slug)
+      if (backfillBookData && bookData.title === undefined) {
+        writeBookData(dir, { ...bookData, title })
+      }
       const Layout = bookConfig?.App ?? DefaultLayout
 
       return {
