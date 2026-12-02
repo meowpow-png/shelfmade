@@ -51,6 +51,13 @@ export default defineConfig([
     plugins: { markdown },
     language: 'markdown/gfm',
     extends: ['markdown/recommended'],
+    rules: {
+      // GitHub alert callouts, e.g. `> [!NOTE]`, aren't link references
+      'markdown/no-missing-label-refs': [
+        'error',
+        { allowLabels: ['!NOTE', '!TIP', '!IMPORTANT', '!WARNING', '!CAUTION'] },
+      ],
+    },
   },
   eslintConfigPrettier,
 ])
