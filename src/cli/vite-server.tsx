@@ -17,7 +17,6 @@ import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 
-import { slugify } from '@/cli/init'
 import { resolveBooksViaVite, withOrder, withOrderLock, withTitle } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
@@ -685,7 +684,8 @@ async function createBook(root: string, request: IncomingMessage, response: Serv
   const booksDir = resolve(root, 'books')
   mkdirSync(booksDir, { recursive: true })
 
-  const slug = createBookDir(booksDir, slugify(title))
+  // Opaque, not title-derived, so the slug stays valid if the title later changes
+  const slug = createBookDir(booksDir, `book-${nextBookIndex(booksDir)}`)
   mkdirSync(join(booksDir, slug, 'content'))
   writeFileSync(join(booksDir, slug, 'book.json'), `${JSON.stringify({ title }, null, 2)}\n`)
 
@@ -732,6 +732,23 @@ export function createBookDir(booksDir: string, base: string): string {
     }
     slug = `${base}-${suffix++}`
   }
+}
+
+// Remembers indices used per books dir so a deleted book's slug is never reused mid-process
+const bookIndexHighWaterMarks = new Map<string, number>()
+
+function nextBookIndex(booksDir: string): number {
+  const indices = existsSync(booksDir)
+    ? readdirSync(booksDir)
+        .map((entry) => /^book-(\d+)$/.exec(entry)?.[1])
+        .filter((digits): digits is string => digits !== undefined)
+        .map(Number)
+    : []
+
+  const diskMax = indices.length > 0 ? Math.max(...indices) : 0
+  const next = Math.max(diskMax, bookIndexHighWaterMarks.get(booksDir) ?? 0) + 1
+  bookIndexHighWaterMarks.set(booksDir, next)
+  return next
 }
 
 // Remembers indices used per content dir so a deleted chapter's path is never reused mid-process

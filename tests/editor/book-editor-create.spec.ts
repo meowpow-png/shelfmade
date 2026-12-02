@@ -20,7 +20,7 @@ test('submitting a title creates the book and navigates to its editor', async ({
   await page.getByPlaceholder('Book title').fill('My New Book')
   await page.getByRole('button', { name: 'Create' }).click()
 
-  await page.waitForURL(`${bookCreateServer.baseURL}/my-new-book.html`)
+  await page.waitForURL(`${bookCreateServer.baseURL}/book-1.html`)
   await expect(page.locator('.chapter-nav-item')).toHaveCount(0)
   await expect(page.locator('.editor-empty-title')).toHaveText('Your story starts here')
 })
@@ -33,7 +33,7 @@ test('the empty state keeps the chapter nav collapsed until Add chapter is click
   await page.getByRole('button', { name: '+ New book' }).click()
   await page.getByPlaceholder('Book title').fill('Nav Collapse Book')
   await page.getByRole('button', { name: 'Create' }).click()
-  await page.waitForURL(`${bookCreateServer.baseURL}/nav-collapse-book.html`)
+  await page.waitForURL(`${bookCreateServer.baseURL}/book-1.html`)
 
   const toggle = page.getByRole('button', { name: 'Toggle chapter list' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -53,10 +53,10 @@ test('clicking + Add chapter updates the editor even if the background chapters 
   await page.getByRole('button', { name: '+ New book' }).click()
   await page.getByPlaceholder('Book title').fill('Chapter Sync Book')
   await page.getByRole('button', { name: 'Create' }).click()
-  await page.waitForURL(`${bookCreateServer.baseURL}/chapter-sync-book.html`)
+  await page.waitForURL(`${bookCreateServer.baseURL}/book-1.html`)
 
   // Never resolves, isolating the create POST's own response as the only possible update source
-  await page.route('**/chapter-sync-book-chapters', () => {})
+  await page.route('**/book-1-chapters', () => {})
 
   await page.getByRole('button', { name: '+ Add chapter' }).click()
 
