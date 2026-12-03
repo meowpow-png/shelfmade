@@ -88,14 +88,35 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
     const trimmed = title.trim()
     if (trimmed === '') return
 
+    const previousTitle = chapters.find((chapter) => chapter.slug === chapterSlug)?.title
+
+    // Optimistic: avoids a flash of the old title while the request is in flight
     const sequence = chaptersStore.reserveSequence()
+    chaptersStore.set(
+      chapters.map((chapter) =>
+        chapter.slug === chapterSlug ? { ...chapter, title: trimmed } : chapter,
+      ),
+      sequence,
+    )
+
     fetch(`/books/${bookSlug}/chapters/${chapterSlug}/title`, {
       method: 'PUT',
       body: trimmed,
     })
       .then((response) => response.json() as Promise<EditorChapter[]>)
       .then((nextChapters) => chaptersStore.set(nextChapters, sequence))
-      .catch((error: unknown) => console.error(`Failed to rename chapter "${chapterSlug}":`, error))
+      .catch((error: unknown) => {
+        console.error(`Failed to rename chapter "${chapterSlug}":`, error)
+        if (previousTitle === undefined) return
+        chaptersStore.set(
+          chaptersStore
+            .getSnapshot()
+            .map((chapter) =>
+              chapter.slug === chapterSlug ? { ...chapter, title: previousTitle } : chapter,
+            ),
+          chaptersStore.reserveSequence(),
+        )
+      })
   }
 
   function confirmDelete(chapterSlug: string) {

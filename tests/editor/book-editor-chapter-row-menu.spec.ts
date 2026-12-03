@@ -56,7 +56,7 @@ test('menu rename on a non-selected chapter does not change the selection', asyn
   )
 })
 
-test('renaming an existing chapter updates the row only once the write completes', async ({
+test('renaming a chapter shows the new title immediately, without waiting for the write', async ({
   openBook,
   page,
 }) => {
@@ -76,18 +76,56 @@ test('renaming an existing chapter updates the row only once the write completes
   await page.locator('.chapter-nav-rename').fill('Renamed Chapter Two')
   await page.locator('.chapter-nav-rename').press('Enter')
 
-  // The row reverts to its pre-rename title until the server confirms the new one
+  // Optimistic: shows the new title immediately, before the write resolves
   await expect(page.locator('.chapter-nav-item')).toHaveText([
     'Chapter One',
-    'Chapter Two',
+    'Renamed Chapter Two',
     'Chapter Three',
   ])
 
   releaseTitlePut!()
 
+  // The server's confirmation does not cause a second flash
   await expect(page.locator('.chapter-nav-item')).toHaveText([
     'Chapter One',
     'Renamed Chapter Two',
+    'Chapter Three',
+  ])
+})
+
+test('a failed rename request reverts the row to its previous title', async ({
+  openBook,
+  page,
+}) => {
+  await openBook('field-notes')
+
+  let releaseTitlePut: () => void
+  const titlePutHeld = new Promise<void>((resolve) => {
+    releaseTitlePut = resolve
+  })
+  await page.route('**/chapters/chapter-2/title', async (route) => {
+    await titlePutHeld
+    await route.fulfill({ status: 500 })
+  })
+
+  await page.getByRole('button', { name: 'Actions for Chapter Two' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.locator('.chapter-nav-rename').fill('Renamed Chapter Two')
+  await page.locator('.chapter-nav-rename').press('Enter')
+
+  // Optimistic: shows the new title immediately, before the write settles
+  await expect(page.locator('.chapter-nav-item')).toHaveText([
+    'Chapter One',
+    'Renamed Chapter Two',
+    'Chapter Three',
+  ])
+
+  releaseTitlePut!()
+
+  // Reverts once the failure comes back
+  await expect(page.locator('.chapter-nav-item')).toHaveText([
+    'Chapter One',
+    'Chapter Two',
     'Chapter Three',
   ])
 })

@@ -47,6 +47,13 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
     const trimmed = title.trim()
     if (trimmed === '') return
 
+    const previousTitle = books.find((book) => book.slug === slug)?.title
+
+    // Optimistic: avoids a flash of the old title while the request is in flight
+    setBooks((current) =>
+      current.map((book) => (book.slug === slug ? { ...book, title: trimmed } : book)),
+    )
+
     fetch(`/books/${slug}/title`, { method: 'PUT', body: trimmed })
       .then((response) => response.json() as Promise<BookSummary>)
       .then(({ title: nextTitle }) =>
@@ -54,7 +61,13 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
           current.map((book) => (book.slug === slug ? { ...book, title: nextTitle } : book)),
         ),
       )
-      .catch((error: unknown) => console.error(`Failed to rename book "${slug}":`, error))
+      .catch((error: unknown) => {
+        console.error(`Failed to rename book "${slug}":`, error)
+        if (previousTitle === undefined) return
+        setBooks((current) =>
+          current.map((book) => (book.slug === slug ? { ...book, title: previousTitle } : book)),
+        )
+      })
   }
 
   function confirmDelete(slug: string) {

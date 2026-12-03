@@ -170,10 +170,44 @@ test('renaming one row disables every other row menu until it resolves', async (
   ).toBeEnabled()
 })
 
-test('a failed rename request leaves the old title in place', async ({ openBooksPage, page }) => {
+test('renaming a book shows the new title immediately, without waiting for the write', async ({
+  openBooksPage,
+  page,
+}) => {
   await openBooksPage()
 
+  let releaseTitlePut: () => void
+  const titlePutHeld = new Promise<void>((resolve) => {
+    releaseTitlePut = resolve
+  })
   await page.route('**/books/field-notes/title', async (route) => {
+    await titlePutHeld
+    await route.continue()
+  })
+
+  await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.locator('.book-row-rename').fill('Coastal Field Notes')
+  await page.locator('.book-row-rename').press('Enter')
+
+  // Optimistic: shows the new title immediately, before the write resolves
+  await expect(page.getByText('Coastal Field Notes', { exact: true })).toBeVisible()
+
+  releaseTitlePut!()
+
+  // The server's confirmation does not cause a second flash
+  await expect(page.getByText('Coastal Field Notes', { exact: true })).toBeVisible()
+})
+
+test('a failed rename request reverts to the old title', async ({ openBooksPage, page }) => {
+  await openBooksPage()
+
+  let releaseTitlePut: () => void
+  const titlePutHeld = new Promise<void>((resolve) => {
+    releaseTitlePut = resolve
+  })
+  await page.route('**/books/field-notes/title', async (route) => {
+    await titlePutHeld
     await route.fulfill({ status: 500 })
   })
 
@@ -182,5 +216,11 @@ test('a failed rename request leaves the old title in place', async ({ openBooks
   await page.locator('.book-row-rename').fill('Should not persist')
   await page.locator('.book-row-rename').press('Enter')
 
+  // Optimistic: shows the new title immediately, before the write settles
+  await expect(page.getByText('Should not persist', { exact: true })).toBeVisible()
+
+  releaseTitlePut!()
+
+  // Reverts once the failure comes back
   await expect(page.getByText('Field Notes from a Small Coast', { exact: true })).toBeVisible()
 })
