@@ -51,7 +51,7 @@
     "prepare": "lefthook install",
     "clean": "rm -rf node_modules dist",
     "build": "tsc && tsc-alias && cp -r src/runtime dist/ && cp -r src/assets dist/",
-    "watch:runtime": "chokidar \"src/runtime/**\" \"src/assets/**\" -c \"scripts/copy-runtime-asset.sh {path}\"",
+    "watch:runtime": "chokidar \"src/runtime/**\" \"src/assets/**\" -c \"scripts/copy-runtime-asset.sh {event} {path}\"",
     "prepack": "rm -rf dist && npm run build",
     "test": "playwright test",
     "example:install": "npm install --prefix examples/sample-book --no-audit --no-fund --ignore-scripts --silent",
