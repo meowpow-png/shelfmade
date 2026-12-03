@@ -7,6 +7,8 @@ import { acquireBookIntegrationLock, createBookSandbox, type BookSandbox } from 
 interface EditorServerOptions {
   portBase: number
   prepareSandbox?: (sandbox: BookSandbox) => void
+  // Overrides the watched runtime directory, so a test avoids the package's real dist/runtime
+  runtimeDir?: (sandbox: BookSandbox) => string
 }
 
 interface EditorServer {
@@ -45,7 +47,11 @@ export const test = base.extend<EditorFixtures, EditorWorkerFixtures>({
         editorServerOptions.prepareSandbox?.(sandbox)
         // Worker-indexed ports remain unique if locking is relaxed later.
         const port = editorServerOptions.portBase + workerInfo.workerIndex
-        const server = await startViteServer(sandbox.root, port)
+        const server = await startViteServer(
+          sandbox.root,
+          port,
+          editorServerOptions.runtimeDir?.(sandbox),
+        )
 
         try {
           await provide({ baseURL: `http://127.0.0.1:${port}`, sandbox, server })
