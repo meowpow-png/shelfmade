@@ -51,14 +51,14 @@ function installUnlinkSuppression(server: ViteDevServer) {
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
 const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
 
-// shelfmade's own CSS/JS/fonts are served as-is from RUNTIME_DIR (see shelfmade/:assetPath below),
-// so Vite's module graph never sees them and never reloads the browser when they change
-function installRuntimeAssetReload(server: ViteDevServer) {
-  server.watcher.add(RUNTIME_DIR)
+// Outside Vite's module graph (shelfmade/:assetPath), so it never auto-reloads these
+// runtimeDir is overridden only in tests, to avoid watching the real dist/runtime
+function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: string) {
+  server.watcher.add(runtimeDir)
 
   let pending: NodeJS.Timeout | undefined
   server.watcher.on('all', (_event, path) => {
-    if (!resolve(path).startsWith(RUNTIME_DIR)) return
+    if (!resolve(path).startsWith(runtimeDir)) return
 
     clearTimeout(pending)
     pending = setTimeout(
@@ -108,7 +108,11 @@ function shelfmadeBookStylesheets(root: string): Plugin {
   }
 }
 
-export async function startViteServer(root: string, port: number): Promise<ViteDevServer> {
+export async function startViteServer(
+  root: string,
+  port: number,
+  runtimeDir: string = RUNTIME_DIR,
+): Promise<ViteDevServer> {
   const server = await createServer({
     root,
     // No index.html/SPA entry yet; routes are added below
@@ -138,7 +142,7 @@ export async function startViteServer(root: string, port: number): Promise<ViteD
   })
 
   installUnlinkSuppression(server)
-  installRuntimeAssetReload(server)
+  installRuntimeAssetReload(server, runtimeDir)
 
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {
