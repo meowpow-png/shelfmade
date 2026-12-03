@@ -21,7 +21,7 @@ export function BookRowMenu({ title, disabled, onRename, onDelete }: BookRowMenu
           onSelect: onRename,
         },
         {
-          label: 'Delete book',
+          label: 'Delete',
           icon: <TrashIcon className="row-menu-item-icon" />,
           destructive: true,
           onSelect: onDelete,
