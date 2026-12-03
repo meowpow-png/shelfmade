@@ -24,8 +24,8 @@ test:
     @just playwright npm test
 
 # Open example book in web editor, with live preview
-example:
-    @npm run example
+dev:
+    @npm run dev
 
 # Print example book project to PDF
 example-pdf:
