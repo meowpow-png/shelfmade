@@ -11,7 +11,7 @@ test('typing the exact title enables delete and removes the book end-to-end', as
   await openBooksPage()
 
   await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
-  await page.getByRole('menuitem', { name: 'Delete book' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
 
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.locator('.book-delete-title')).toHaveText(
@@ -51,7 +51,7 @@ test('a failed delete request leaves the row in place', async ({ openBooksPage, 
   })
 
   await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
-  await page.getByRole('menuitem', { name: 'Delete book' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('textbox').fill('Field Notes from a Small Coast')
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
 
