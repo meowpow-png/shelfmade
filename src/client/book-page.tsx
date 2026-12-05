@@ -6,6 +6,7 @@ import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
 import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
+import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
 
@@ -44,6 +45,16 @@ if (!previewBridgeHot?.data.previewBridgeWired) {
   if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
   getPreviewBridge().subscribe((html) => {
     if (container) requestMount(container, html)
+  })
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const selectedChapterHot = import.meta.hot
+if (!selectedChapterHot?.data.selectedChapterWired) {
+  if (selectedChapterHot) selectedChapterHot.data.selectedChapterWired = true
+  // Reuses the cached full-book html rather than re-fetching for a selection change alone
+  getSelectedChapterStore().subscribe(() => {
+    if (container) requestMount(container, getLastFullBookHtml())
   })
 }
 
@@ -170,6 +181,12 @@ let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
 let mountState: { mounting: boolean; pending: boolean; pendingHtml?: string } | undefined
+let lastFullBookHtml: string | undefined
+
+function getLastFullBookHtml(): string | undefined {
+  const hot = import.meta.hot
+  return hot ? hot.data.lastFullBookHtml : lastFullBookHtml
+}
 
 // Coalesces mounts so repaginate() never races itself over shared frame state; carries a pushed html into the rerun
 function requestMount(container: HTMLElement, html?: string) {
@@ -224,6 +241,11 @@ async function repaginate(
   const repaginateStart = performance.now()
 
   const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
+  if (hot) {
+    hot.data.lastFullBookHtml = html
+  } else {
+    lastFullBookHtml = html
+  }
 
   // Times html-string -> DOM-fragment build alone
   const fragmentBuildStart = performance.now()
@@ -234,6 +256,13 @@ async function repaginate(
     ...Array.from(template.content.childNodes).map((node) => computeDoc.importNode(node, true)),
   )
   debug('fragment-build %dms', performance.now() - fragmentBuildStart)
+
+  // Scopes pagination to the chapter being edited/viewed, not the whole book
+  const selectedSlug = getSelectedChapterStore().getSnapshot()
+  const chapterSection = selectedSlug
+    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(selectedSlug)}"]`)
+    : null
+  const previewContent: Node = chapterSection ?? content
 
   const newPreviewer = new computeWin.Paged.Previewer()
   // A clone, not the live computeDoc - removeStyles() strips it in place
@@ -249,7 +278,7 @@ async function repaginate(
 
   // Times pagedjs's own pagination pass alone
   const paginationStart = performance.now()
-  await newPreviewer.preview(content, activeStylesheets, renderTarget)
+  await newPreviewer.preview(previewContent, activeStylesheets, renderTarget)
   debug('pagination %dms', performance.now() - paginationStart)
 
   // Compute frame is always hidden, so cleaning up its own previous pass never flickers
