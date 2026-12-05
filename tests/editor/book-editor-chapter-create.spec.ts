@@ -109,8 +109,13 @@ test('rapid double-click on + only creates one chapter', async ({ openBook, page
     if (request.method() === 'POST' && request.url().endsWith('/chapters')) createRequestCount++
   })
 
+  // Waits on the network response, not UI that can lag behind a busy main thread
+  const response = page.waitForResponse(
+    (candidate) => candidate.request().method() === 'POST' && candidate.url().endsWith('/chapters'),
+  )
   await page.locator('.chapter-nav-add').dblclick()
-  await expect(page.locator('.chapter-nav-rename')).toBeVisible()
+  await response
+  // Leaves time for a racing duplicate request to land, in case the guard failed
   await page.waitForTimeout(300)
 
   expect(createRequestCount).toBe(1)

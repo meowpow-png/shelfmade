@@ -1,11 +1,19 @@
+import createDebug from 'debug'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
 import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
+import { getPreviewBridge } from '@/client/preview-bridge'
+import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
+
+const debug = createDebug('shelfmade:preview-perf')
+
+// Outlasts a save's own HMR echo, which reserves its sequence too late to compare fairly
+const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
 
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
@@ -22,6 +30,8 @@ declare global {
   interface Window {
     __SHELFMADE_BOOK_SLUG__: string
     __SHELFMADE_REMOUNT_DEBOUNCE_MS__: number
+    __SHELFMADE_SAVE_DEBOUNCE_MS__: number
+    __SHELFMADE_PREVIEW_DEBOUNCE_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
   }
 }
@@ -30,6 +40,27 @@ const container = document.getElementById('book-root')
 
 if (container) {
   scheduleMount(container)
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const previewBridgeHot = import.meta.hot
+if (!previewBridgeHot?.data.previewBridgeWired) {
+  if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
+  // sequence was reserved when the push was sent; requestMount uses it to judge staleness
+  getPreviewBridge().subscribe((html, sequence) => {
+    if (container) requestMount(container, html, sequence)
+  })
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const selectedChapterHot = import.meta.hot
+if (!selectedChapterHot?.data.selectedChapterWired) {
+  if (selectedChapterHot) selectedChapterHot.data.selectedChapterWired = true
+  // Reuses the cached full-book html rather than re-fetching for a selection change alone
+  getSelectedChapterStore().subscribe(() => {
+    if (container)
+      requestMount(container, getLastFullBookHtml(), getPreviewBridge().reserveSequence())
+  })
 }
 
 const editorContainer = document.getElementById('editor-root')
@@ -111,7 +142,8 @@ function renderEditor(
   root.render(
     <Editor
       bookSlug={window.__SHELFMADE_BOOK_SLUG__}
-      saveDebounceMs={window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__}
+      saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
+      previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
     />,
   )
   chapterNavRoot?.render(<ChapterNav bookSlug={window.__SHELFMADE_BOOK_SLUG__} />)
@@ -122,25 +154,30 @@ function fetchChapters(bookSlug: string): Promise<EditorChapter[]> {
   return fetch(`/${bookSlug}-chapters`).then((response) => response.json())
 }
 
+function fetchPreviewBody(bookSlug: string): Promise<string> {
+  return fetch(`/${bookSlug}-preview-body`).then((response) => response.text())
+}
+
 // Debounces saves into one remount; timer lives on hot.data since module scope resets on reload
 function scheduleMount(container: HTMLElement) {
   const hot = import.meta.hot
   if (!hot) {
-    requestMount(container)
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
     return
   }
 
   if (!hot.data.initialized) {
     hot.data.initialized = true
-    requestMount(container)
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
     return
   }
 
   clearTimeout(hot.data.remountTimer)
-  hot.data.remountTimer = setTimeout(
-    () => requestMount(container),
-    window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__,
-  )
+  hot.data.remountTimer = setTimeout(() => {
+    // Defers to a recent live edit instead of racing it
+    if (Date.now() - getPreviewBridge().getLastLivePushAt() < HMR_REMOUNT_SUPPRESS_WINDOW_MS) return
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
+  }, window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__)
 }
 
 // Fallback cache for when there's no import.meta.hot
@@ -149,60 +186,103 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
-let mountState: { mounting: boolean; pending: boolean } | undefined
+let mountState:
+  | {
+      mounting: boolean
+      pending: boolean
+      pendingHtml?: string
+      pendingSequence?: number
+      lastApplied: number
+    }
+  | undefined
+let lastFullBookHtml: string | undefined
 
-// Coalesces mounts that land while one is already running into a single rerun after,
-// so repaginate() never races itself over shared frame state.
-function requestMount(container: HTMLElement) {
+function getLastFullBookHtml(): string | undefined {
+  const hot = import.meta.hot
+  return hot ? hot.data.lastFullBookHtml : lastFullBookHtml
+}
+
+// Coalesces mounts so repaginate() never races itself; drops a call whose sequence is older than one already applied
+function requestMount(container: HTMLElement, html: string | undefined, sequence: number) {
   const hot = import.meta.hot
   const state = hot
-    ? (hot.data.mountState ??= { mounting: false, pending: false })
-    : (mountState ??= { mounting: false, pending: false })
+    ? (hot.data.mountState ??= { mounting: false, pending: false, lastApplied: -1 })
+    : (mountState ??= { mounting: false, pending: false, lastApplied: -1 })
+
+  if (sequence < state.lastApplied) return
+  state.lastApplied = sequence
 
   if (state.mounting) {
     state.pending = true
+    state.pendingSequence = sequence
+    // A pushed html is fresher than anything a coalesced fetch-based rerun would read
+    if (html !== undefined) state.pendingHtml = html
     return
   }
 
   state.mounting = true
-  mount(container).finally(() => {
+  mount(container, html).finally(() => {
     state.mounting = false
     if (state.pending) {
+      const pendingHtml = state.pendingHtml
+      const pendingSequence = state.pendingSequence!
       state.pending = false
-      requestMount(container)
+      state.pendingHtml = undefined
+      state.pendingSequence = undefined
+      requestMount(container, pendingHtml, pendingSequence)
     }
   })
 }
 
-async function mount(container: HTMLElement) {
+async function mount(container: HTMLElement, html?: string) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame)
+  await repaginate(computeFrame, displayFrame, html)
   // display:block avoids default inline's baseline descender gap, which overflowed the page
   displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
   container.style.visibility = ''
 }
 
-// Paginates fresh content in the hidden
-// compute frame, then moves the result into the display frame
-async function repaginate(computeFrame: HTMLIFrameElement, displayFrame: HTMLIFrameElement) {
+// Paginates in the hidden compute frame then moves the result to the display frame; pushedHtml skips the fetch
+async function repaginate(
+  computeFrame: HTMLIFrameElement,
+  displayFrame: HTMLIFrameElement,
+  pushedHtml?: string,
+) {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
   const displayDoc = displayFrame.contentDocument!
   const hot = import.meta.hot
 
-  const html = await fetch(`/${window.__SHELFMADE_BOOK_SLUG__}-preview-body`).then((response) =>
-    response.text(),
-  )
+  // Times the whole repaginate() pass
+  const repaginateStart = performance.now()
+
+  const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
+  if (hot) {
+    hot.data.lastFullBookHtml = html
+  } else {
+    lastFullBookHtml = html
+  }
+
+  // Times html-string -> DOM-fragment build alone
+  const fragmentBuildStart = performance.now()
   const template = computeDoc.createElement('template')
   template.innerHTML = html
   const content = computeDoc.createDocumentFragment()
   content.append(
     ...Array.from(template.content.childNodes).map((node) => computeDoc.importNode(node, true)),
   )
+  debug('fragment-build %dms', performance.now() - fragmentBuildStart)
+
+  // Scopes pagination to the chapter being edited/viewed, not the whole book
+  const selectedSlug = getSelectedChapterStore().getSnapshot()
+  const chapterSection = selectedSlug
+    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(selectedSlug)}"]`)
+    : null
+  const previewContent: Node = chapterSection ?? content
 
   const newPreviewer = new computeWin.Paged.Previewer()
   // A clone, not the live computeDoc - removeStyles() strips it in place
@@ -216,7 +296,10 @@ async function repaginate(computeFrame: HTMLIFrameElement, displayFrame: HTMLIFr
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)
 
-  await newPreviewer.preview(content, activeStylesheets, renderTarget)
+  // Times pagedjs's own pagination pass alone
+  const paginationStart = performance.now()
+  await newPreviewer.preview(previewContent, activeStylesheets, renderTarget)
+  debug('pagination %dms', performance.now() - paginationStart)
 
   // Compute frame is always hidden, so cleaning up its own previous pass never flickers
   const oldPreviewer: Previewer | undefined = hot ? hot.data.previewer : previewer
@@ -231,6 +314,9 @@ async function repaginate(computeFrame: HTMLIFrameElement, displayFrame: HTMLIFr
   const pages = renderTarget.firstElementChild
   renderTarget.remove()
   if (!pages) return
+
+  // Times the final DOM-swap alone
+  const domSwapStart = performance.now()
 
   // Old pages, then old styles, then new styles,
   // then new pages - no style tag ever lands while a page is visible
@@ -250,6 +336,9 @@ async function repaginate(computeFrame: HTMLIFrameElement, displayFrame: HTMLIFr
   }
   displayDoc.adoptNode(pages)
   displayDoc.body.appendChild(pages)
+
+  debug('dom-swap %dms', performance.now() - domSwapStart)
+  debug('repaginate-total %dms', performance.now() - repaginateStart)
 }
 
 // Cached on hot.data under HMR so edits reuse the same booted pagedjs instance

@@ -9,7 +9,7 @@ export function App({ title, chapters }: LayoutProps) {
         <img className="cover-background" src="books/good-dog-mom/cover.svg" alt={title} />
       </section>
       {chapters.map(({ slug, frontmatter, Body }, index) => (
-        <section key={slug} className="chapter">
+        <section key={slug} className="chapter" data-chapter-slug={slug}>
           <ChapterHeading number={index + 1} title={String(frontmatter.title)} />
           <Body />
         </section>

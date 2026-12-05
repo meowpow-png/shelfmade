@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import createDebug from 'debug'
 
 import { BookOpenIcon } from '@/client/BookOpenIcon'
 import { getChaptersStore } from '@/client/chapters-store'
@@ -8,7 +9,10 @@ import { baseExtensions } from '@/client/editor-extensions'
 import { editorTheme } from '@/client/editor-theme'
 import { headingHighlight } from '@/client/heading-highlight'
 import { getNavCollapsedStore } from '@/client/nav-collapsed-store'
+import { getPreviewBridge } from '@/client/preview-bridge'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
+
+const debug = createDebug('shelfmade:preview-perf')
 
 export interface EditorChapter {
   slug: string
@@ -19,6 +23,7 @@ export interface EditorChapter {
 interface EditorProps {
   bookSlug: string
   saveDebounceMs: number
+  previewDebounceMs: number
 }
 
 // Content includes frontmatter; editor edits body only, re-attaching it on save
@@ -95,6 +100,13 @@ function getSaveTimerCell(): { current: ReturnType<typeof setTimeout> | undefine
   return (moduleSaveTimerCell ??= { current: undefined })
 }
 
+let modulePreviewTimerCell: { current: ReturnType<typeof setTimeout> | undefined } | undefined
+
+function getPreviewTimerCell(): { current: ReturnType<typeof setTimeout> | undefined } {
+  if (hot) return (hot.data.previewTimerCell ??= { current: undefined })
+  return (modulePreviewTimerCell ??= { current: undefined })
+}
+
 function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) {
   const activeChapterCell = getActiveChapterCell()
   return fetch(`/books/${bookSlug}/chapters/${chapterSlug}`, { method: 'PUT', body: content })
@@ -105,6 +117,28 @@ function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) 
       }
     })
     .catch((error: unknown) => console.error(`Failed to save chapter "${chapterSlug}":`, error))
+}
+
+// Runs independently of saveChapterNow, so a failed save never blocks the preview
+function pushPreview(bookSlug: string, chapterSlug: string, content: string) {
+  // Times the full client round trip: network + all server work
+  const start = performance.now()
+  // Reserved before the fetch so it reflects request order, not resolve order
+  const sequence = getPreviewBridge().reserveSequence()
+  // Lets the HMR-remount path defer to this live edit instead of racing it
+  getPreviewBridge().markLivePush()
+  return fetch(`/books/${bookSlug}/chapters/${chapterSlug}/preview`, {
+    method: 'POST',
+    body: content,
+  })
+    .then((response) => response.text())
+    .then((html) => {
+      debug('preview-fetch %dms', performance.now() - start)
+      getPreviewBridge().push(html, sequence)
+    })
+    .catch((error: unknown) =>
+      console.error(`Failed to render preview for "${chapterSlug}":`, error),
+    )
 }
 
 export function flushPendingSave(): Promise<void> {
@@ -125,7 +159,7 @@ export function flushPendingSave(): Promise<void> {
   )
 }
 
-export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
+export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorProps) {
   const selectedChapterStore = getSelectedChapterStore()
   const selectedSlug = useSyncExternalStore(
     selectedChapterStore.subscribe,
@@ -148,6 +182,7 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
   // Only the selected chapter is ever mounted, so only it can have a pending save or conflict
   const activeChapterRef = getActiveChapterCell()
   const saveTimerRef = getSaveTimerCell()
+  const previewTimerRef = getPreviewTimerCell()
 
   const conflictStore = getConflictStore()
   const conflictContent = useSyncExternalStore(conflictStore.subscribe, conflictStore.getSnapshot)
@@ -177,6 +212,12 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
         saveChapterNow(bookSlug, previous.slug, previous.frontmatter + view.state.doc.toString())
     }
 
+    // Outgoing chapter's preview is moot once it's no longer shown; nothing to flush
+    if (previous && previewTimerRef.current !== undefined) {
+      clearTimeout(previewTimerRef.current)
+      previewTimerRef.current = undefined
+    }
+
     activeChapterRef.current = {
       slug: selectedChapter.slug,
       frontmatter: splitFrontmatter(selectedChapter.content).frontmatter,
@@ -194,10 +235,14 @@ export function Editor({ bookSlug, saveDebounceMs }: EditorProps) {
     const content = active.frontmatter + body
 
     clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(
-      () => saveChapterNow(bookSlug, active.slug, content),
-      saveDebounceMs,
-    )
+    saveTimerRef.current = setTimeout(() => {
+      saveChapterNow(bookSlug, active.slug, content)
+    }, saveDebounceMs)
+
+    clearTimeout(previewTimerRef.current)
+    previewTimerRef.current = setTimeout(() => {
+      pushPreview(bookSlug, active.slug, content)
+    }, previewDebounceMs)
   }
 
   function loadExternalChanges() {

@@ -21,10 +21,6 @@ h1 {
   hyphens: none;
 }
 
-.chapter {
-  break-before: page;
-}
-
 @page {
   margin: 14mm 12mm 16mm;
 }

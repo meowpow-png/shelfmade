@@ -19,7 +19,15 @@
     <script>
       window.__SHELFMADE_BOOK_SLUG__ = __SHELFMADE_SLUG_JSON__
       window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__ = __SHELFMADE_DEBOUNCE_MS__
+      window.__SHELFMADE_SAVE_DEBOUNCE_MS__ = __SHELFMADE_EDITOR_SAVE_DEBOUNCE_MS__
+      window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__ = __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__
       window.__SHELFMADE_CHAPTERS__ = __SHELFMADE_CHAPTERS_JSON__
+      var __SHELFMADE_DEBUG__ = __SHELFMADE_DEBUG_JSON__
+      if (__SHELFMADE_DEBUG__) {
+        localStorage.debug = __SHELFMADE_DEBUG__
+      } else {
+        localStorage.removeItem('debug')
+      }
     </script>
     <script type="module" src="__SHELFMADE_ENTRY_URL__"></script>
   </body>
