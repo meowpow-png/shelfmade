@@ -66,10 +66,6 @@ figure {
   object-fit: cover;
 }
 
-.chapter {
-  break-before: page;
-}
-
 .chapter-label {
   font-family: var(--font-heading);
   font-size: 9pt;

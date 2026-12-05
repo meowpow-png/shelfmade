@@ -15,6 +15,10 @@ h6 {
   break-inside: avoid;
 }
 
+.chapter {
+  break-before: page;
+}
+
 .pagedjs_pagebox {
   background-color: var(--color-paper);
 }
