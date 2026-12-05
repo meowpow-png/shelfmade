@@ -13,6 +13,7 @@ import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, extname, join, resolve } from 'node:path'
 import mdx from '@mdx-js/rollup'
 import react from '@vitejs/plugin-react'
+import createDebug from 'debug'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
@@ -32,6 +33,8 @@ import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
 // src/ next to dist/ when built, or this package's own src/ in dev
 const SRC_DIR = resolve(__dirname, '../../src')
 const PACKAGE_ROOT = resolve(__dirname, '../..')
+
+const debug = createDebug('shelfmade:preview-perf')
 
 // Collapses a burst of module-invalidation events
 // into one remount; only matters for external edits
@@ -995,7 +998,10 @@ async function servePreviewBody(
   slug: string,
   chapterOverride?: ChapterOverride,
 ) {
+  // Times chapter read + MDX compile/cache cost alone
+  const resolveStart = performance.now()
   const books = await resolveBooksViaVite(server, root, chapterOverride)
+  debug('resolve-books %dms', performance.now() - resolveStart)
   const book = books.find((candidate) => candidate.slug === slug)
 
   if (!book) return null

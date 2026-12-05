@@ -1,3 +1,4 @@
+import createDebug from 'debug'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { ActivityBar } from '@/client/ActivityBar'
@@ -7,6 +8,8 @@ import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
+
+const debug = createDebug('shelfmade:preview-perf')
 
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
@@ -217,13 +220,20 @@ async function repaginate(
   const displayDoc = displayFrame.contentDocument!
   const hot = import.meta.hot
 
+  // Times the whole repaginate() pass
+  const repaginateStart = performance.now()
+
   const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
+
+  // Times html-string -> DOM-fragment build alone
+  const fragmentBuildStart = performance.now()
   const template = computeDoc.createElement('template')
   template.innerHTML = html
   const content = computeDoc.createDocumentFragment()
   content.append(
     ...Array.from(template.content.childNodes).map((node) => computeDoc.importNode(node, true)),
   )
+  debug('fragment-build %dms', performance.now() - fragmentBuildStart)
 
   const newPreviewer = new computeWin.Paged.Previewer()
   // A clone, not the live computeDoc - removeStyles() strips it in place
@@ -237,7 +247,10 @@ async function repaginate(
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)
 
+  // Times pagedjs's own pagination pass alone
+  const paginationStart = performance.now()
   await newPreviewer.preview(content, activeStylesheets, renderTarget)
+  debug('pagination %dms', performance.now() - paginationStart)
 
   // Compute frame is always hidden, so cleaning up its own previous pass never flickers
   const oldPreviewer: Previewer | undefined = hot ? hot.data.previewer : previewer
@@ -252,6 +265,9 @@ async function repaginate(
   const pages = renderTarget.firstElementChild
   renderTarget.remove()
   if (!pages) return
+
+  // Times the final DOM-swap alone
+  const domSwapStart = performance.now()
 
   // Old pages, then old styles, then new styles,
   // then new pages - no style tag ever lands while a page is visible
@@ -271,6 +287,9 @@ async function repaginate(
   }
   displayDoc.adoptNode(pages)
   displayDoc.body.appendChild(pages)
+
+  debug('dom-swap %dms', performance.now() - domSwapStart)
+  debug('repaginate-total %dms', performance.now() - repaginateStart)
 }
 
 // Cached on hot.data under HMR so edits reuse the same booted pagedjs instance

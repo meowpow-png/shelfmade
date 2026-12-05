@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import createDebug from 'debug'
 
 import { BookOpenIcon } from '@/client/BookOpenIcon'
 import { getChaptersStore } from '@/client/chapters-store'
@@ -10,6 +11,8 @@ import { headingHighlight } from '@/client/heading-highlight'
 import { getNavCollapsedStore } from '@/client/nav-collapsed-store'
 import { getPreviewBridge } from '@/client/preview-bridge'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
+
+const debug = createDebug('shelfmade:preview-perf')
 
 export interface EditorChapter {
   slug: string
@@ -118,12 +121,17 @@ function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) 
 
 // Runs independently of saveChapterNow, so a failed save never blocks the preview
 function pushPreview(bookSlug: string, chapterSlug: string, content: string) {
+  // Times the full client round trip: network + all server work
+  const start = performance.now()
   return fetch(`/books/${bookSlug}/chapters/${chapterSlug}/preview`, {
     method: 'POST',
     body: content,
   })
     .then((response) => response.text())
-    .then((html) => getPreviewBridge().push(html))
+    .then((html) => {
+      debug('preview-fetch %dms', performance.now() - start)
+      getPreviewBridge().push(html)
+    })
     .catch((error: unknown) =>
       console.error(`Failed to render preview for "${chapterSlug}":`, error),
     )
