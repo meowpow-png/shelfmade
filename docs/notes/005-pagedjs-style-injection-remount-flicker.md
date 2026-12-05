@@ -10,7 +10,7 @@ Following the house convention for isolating causes, I set up a synchronous trap
 
 I patched the DOM methods responsible for inserting a node into the document head, filtered down to catches where the inserted node was a style tag. That isolated the moment precisely.
 
-```text
+```js
 Node.prototype.appendChild
 Node.prototype.insertBefore
 target === document.head
@@ -27,7 +27,7 @@ Three things about prior mitigation attempts fell into place once I saw the trap
 
 The trap showed that pagedjs's preview method inserts its own generated style tag straight into the live document head as a side effect of pagination, and it does this mid-pass, before the old page's styles are cleaned up or the DOM swap happens. I confirmed the timing by checking pagedjs's own ready flag and the book root's child count at the moment of insertion:
 
-```text
+```js
 window.PAGED_READY === false
 bookRoot.children.length === 1   // still just the old page
 ```
@@ -46,7 +46,7 @@ src/client/book-page.tsx
 
 The entire pagedjs preview pass now runs inside a hidden, isolated iframe, built once and cached across remounts in the dev-server hot module state rather than rebuilt per edit:
 
-```text
+```js
 hot.data.previewFramePromise
 ```
 

@@ -23,7 +23,7 @@ Running headers, built from a CSS feature that tracks the most recently seen hea
 
 The actual blocker is the mechanism a table of contents would use to print a page number for a cross reference. It resolves a reference by querying the current chunker instance's own rendered pages:
 
-```text
+```js
 chunker.pagesArea.querySelectorAll(".pagedjs_page")
 ```
 
