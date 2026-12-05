@@ -11,7 +11,7 @@ import { basename, join, resolve } from 'node:path'
 
 import { type ViteDevServer } from 'vite'
 
-import { evaluateMdx, readMdx } from '@/engine/mdx'
+import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
 import { type Book } from '@/engine/render'
 import {
@@ -256,6 +256,8 @@ function readChaptersUnlocked(
         isOverridden,
       }
     })
+
+  pruneMdxCache(contentDir, new Set(parsed.map((chapter) => chapter.path)))
 
   const existingOrders = parsed
     .map((chapter) => chapter.frontmatter.order)
