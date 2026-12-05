@@ -10,6 +10,7 @@ body {
   align-items: stretch;
   height: 100vh;
   background: var(--color-text-primary);
+  font-family: var(--font-sans);
 }
 
 .editor-layout {
@@ -69,7 +70,6 @@ body {
   margin-bottom: 16px;
   background: var(--color-info-background);
   color: var(--color-info);
-  font-family: var(--font-sans);
   font-size: 0.85em;
 }
 
@@ -85,14 +85,12 @@ body {
   color: var(--color-info);
   border-radius: 4px;
   padding: 4px 10px;
-  font-family: var(--font-sans);
   font-size: 0.85em;
   cursor: pointer;
 }
 
 .editor-chapter-title {
   color: var(--color-text-secondary);
-  font-family: var(--font-sans);
   font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -151,7 +149,6 @@ body {
   padding: 10px 20px;
   background: var(--color-text-primary);
   color: var(--color-background);
-  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -234,7 +231,6 @@ body {
   padding: 24px 0;
   background: var(--color-background);
   border-right: 1px solid var(--color-divider);
-  font-family: var(--font-sans);
 }
 
 .chapter-nav-header {
@@ -274,7 +270,6 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-family: var(--font-sans);
   font-size: 28px;
   line-height: 1;
   cursor: pointer;
@@ -352,7 +347,6 @@ body {
   border-radius: 8px;
   background: transparent;
   color: var(--color-text-primary);
-  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.4;
   text-align: left;
@@ -442,7 +436,6 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
-  font-family: var(--font-sans);
 }
 
 .row-menu-item {
@@ -497,7 +490,6 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
-  font-family: var(--font-sans);
   transform: translate(-50%, -50%);
 
   /* Holds focus on open instead of Cancel, so it must not show its own ring */
@@ -529,7 +521,6 @@ body {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
