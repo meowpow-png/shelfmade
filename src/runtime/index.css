@@ -208,6 +208,65 @@ body {
   color: var(--color-text-secondary);
 }
 
+.books-page:has(> .books-empty-state) {
+  position: relative;
+  min-height: 100vh;
+}
+
+.books-empty-state {
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  text-align: center;
+}
+
+.books-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 26px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.books-empty-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.books-empty-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.books-empty-description {
+  margin: 10px 0 24px;
+  font-size: 16px;
+  color: var(--color-text-secondary);
+}
+
+.books-empty-add {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: var(--color-text-primary);
+  color: var(--color-background);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .new-book-overlay {
   position: fixed;
   inset: 0;

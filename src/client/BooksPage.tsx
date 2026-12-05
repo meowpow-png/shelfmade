@@ -83,16 +83,24 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
 
   return (
     <div className="books-page">
-      <div className="books-header">
-        <h1 className="books-header-title">Your books</h1>
-        <button type="button" className="new-book-button" onClick={() => setDialogOpen(true)}>
-          + New book
-        </button>
-      </div>
+      {books.length > 0 && (
+        <div className="books-header">
+          <h1 className="books-header-title">Your books</h1>
+          <button type="button" className="new-book-button" onClick={() => setDialogOpen(true)}>
+            + New book
+          </button>
+        </div>
+      )}
       {books.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state-title">No books yet</p>
-          <p className="empty-state-description">Create your first book to see it listed here.</p>
+        <div className="books-empty-state">
+          <BookOpenIcon className="books-empty-icon" />
+          <p className="books-empty-title">Every book starts somewhere</p>
+          <p className="books-empty-description">
+            Create your first book to start writing and designing.
+          </p>
+          <button type="button" className="books-empty-add" onClick={() => setDialogOpen(true)}>
+            + New book
+          </button>
         </div>
       ) : (
         <ul className="book-list">
