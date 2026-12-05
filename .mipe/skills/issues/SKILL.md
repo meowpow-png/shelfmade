@@ -25,6 +25,17 @@ Notes:
 - The issue is attributed to the token's owner, not a bot
 - Template auto-labeling only works through the web UI, not the API
 
+## Issue index memory
+
+Before filing, check memory for `<repo>_github_issues_index.md`.
+
+- Exists: read it first, cheaper than re-fetching and it catches duplicates
+- Doesn't exist: build one from the open-issues fetch, same format (summary, link, snapshot date, re-fetch disclaimer)
+
+After the POST succeeds, append the new issue's entry to the index immediately. Don't trigger a full re-fetch of every issue just to stay in sync.
+
+Keep it in sync live: update an issue's entry right away whenever its state changes in conversation, e.g. a comment, close, or label/type change.
+
 ## Template fields
 
 Read `.github/ISSUE_TEMPLATE/bug_report.yml`. Mirror its fields as `##` headers in the body.
