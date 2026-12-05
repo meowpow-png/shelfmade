@@ -64,7 +64,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:eslint": "eslint .",
-    "lint:stylelint": "stylelint \"**/*.css\" --allow-empty-input",
+    "lint:stylelint": "stylelint \"**/*.css\" \"!scripts/.bench/**\" --allow-empty-input",
     "lint": "run-s --continue-on-error lint:eslint lint:stylelint",
     "lint:fix:eslint": "eslint . --fix",
     "lint:fix:stylelint": "stylelint \"**/*.css\" --allow-empty-input --fix",
