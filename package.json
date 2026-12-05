@@ -59,6 +59,8 @@
     "example:dev": "node bin/shelfmade.mjs dev --root examples/sample-book",
     "dev": "npm run example:install && npm run build && run-p watch:runtime example:dev",
     "example:pdf": "npm run build && node bin/shelfmade.mjs pdf --root examples/sample-book",
+    "bench:generate": "node scripts/generate-bench-book.mts",
+    "bench:dev": "node bin/shelfmade.mjs dev --root scripts/.bench",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:eslint": "eslint .",
