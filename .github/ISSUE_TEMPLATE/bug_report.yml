@@ -1,7 +1,6 @@
 name: Bug report
 description: Report a reproducible problem
-labels:
-  - bug
+type: Bug
 body:
   - type: textarea
     id: description

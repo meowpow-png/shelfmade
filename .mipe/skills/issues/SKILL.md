@@ -18,7 +18,7 @@ Accept: application/vnd.github+json
 ```
 
 - Get `{owner}/{repo}` from `git remote get-url origin`
-- Set `labels: ["bug"]` explicitly in the payload
+- Set `type: "Bug"` explicitly in the payload (this repo has issue types enabled; don't use `labels` for this)
 
 Notes:
 
