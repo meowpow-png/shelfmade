@@ -12,6 +12,9 @@ import '@/client/resolve-book'
 
 const debug = createDebug('shelfmade:preview-perf')
 
+// Outlasts a save's own HMR echo, which reserves its sequence too late to compare fairly
+const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
+
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
   removeStyles(doc?: Document): unknown[]
@@ -43,8 +46,9 @@ if (container) {
 const previewBridgeHot = import.meta.hot
 if (!previewBridgeHot?.data.previewBridgeWired) {
   if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
-  getPreviewBridge().subscribe((html) => {
-    if (container) requestMount(container, html)
+  // sequence was reserved when the push was sent; requestMount uses it to judge staleness
+  getPreviewBridge().subscribe((html, sequence) => {
+    if (container) requestMount(container, html, sequence)
   })
 }
 
@@ -54,7 +58,8 @@ if (!selectedChapterHot?.data.selectedChapterWired) {
   if (selectedChapterHot) selectedChapterHot.data.selectedChapterWired = true
   // Reuses the cached full-book html rather than re-fetching for a selection change alone
   getSelectedChapterStore().subscribe(() => {
-    if (container) requestMount(container, getLastFullBookHtml())
+    if (container)
+      requestMount(container, getLastFullBookHtml(), getPreviewBridge().reserveSequence())
   })
 }
 
@@ -157,21 +162,22 @@ function fetchPreviewBody(bookSlug: string): Promise<string> {
 function scheduleMount(container: HTMLElement) {
   const hot = import.meta.hot
   if (!hot) {
-    requestMount(container)
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
     return
   }
 
   if (!hot.data.initialized) {
     hot.data.initialized = true
-    requestMount(container)
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
     return
   }
 
   clearTimeout(hot.data.remountTimer)
-  hot.data.remountTimer = setTimeout(
-    () => requestMount(container),
-    window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__,
-  )
+  hot.data.remountTimer = setTimeout(() => {
+    // Defers to a recent live edit instead of racing it
+    if (Date.now() - getPreviewBridge().getLastLivePushAt() < HMR_REMOUNT_SUPPRESS_WINDOW_MS) return
+    requestMount(container, undefined, getPreviewBridge().reserveSequence())
+  }, window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__)
 }
 
 // Fallback cache for when there's no import.meta.hot
@@ -180,7 +186,15 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
-let mountState: { mounting: boolean; pending: boolean; pendingHtml?: string } | undefined
+let mountState:
+  | {
+      mounting: boolean
+      pending: boolean
+      pendingHtml?: string
+      pendingSequence?: number
+      lastApplied: number
+    }
+  | undefined
 let lastFullBookHtml: string | undefined
 
 function getLastFullBookHtml(): string | undefined {
@@ -188,15 +202,19 @@ function getLastFullBookHtml(): string | undefined {
   return hot ? hot.data.lastFullBookHtml : lastFullBookHtml
 }
 
-// Coalesces mounts so repaginate() never races itself over shared frame state; carries a pushed html into the rerun
-function requestMount(container: HTMLElement, html?: string) {
+// Coalesces mounts so repaginate() never races itself; drops a call whose sequence is older than one already applied
+function requestMount(container: HTMLElement, html: string | undefined, sequence: number) {
   const hot = import.meta.hot
   const state = hot
-    ? (hot.data.mountState ??= { mounting: false, pending: false })
-    : (mountState ??= { mounting: false, pending: false })
+    ? (hot.data.mountState ??= { mounting: false, pending: false, lastApplied: -1 })
+    : (mountState ??= { mounting: false, pending: false, lastApplied: -1 })
+
+  if (sequence < state.lastApplied) return
+  state.lastApplied = sequence
 
   if (state.mounting) {
     state.pending = true
+    state.pendingSequence = sequence
     // A pushed html is fresher than anything a coalesced fetch-based rerun would read
     if (html !== undefined) state.pendingHtml = html
     return
@@ -207,9 +225,11 @@ function requestMount(container: HTMLElement, html?: string) {
     state.mounting = false
     if (state.pending) {
       const pendingHtml = state.pendingHtml
+      const pendingSequence = state.pendingSequence!
       state.pending = false
       state.pendingHtml = undefined
-      requestMount(container, pendingHtml)
+      state.pendingSequence = undefined
+      requestMount(container, pendingHtml, pendingSequence)
     }
   })
 }

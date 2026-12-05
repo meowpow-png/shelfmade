@@ -123,6 +123,10 @@ function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) 
 function pushPreview(bookSlug: string, chapterSlug: string, content: string) {
   // Times the full client round trip: network + all server work
   const start = performance.now()
+  // Reserved before the fetch so it reflects request order, not resolve order
+  const sequence = getPreviewBridge().reserveSequence()
+  // Lets the HMR-remount path defer to this live edit instead of racing it
+  getPreviewBridge().markLivePush()
   return fetch(`/books/${bookSlug}/chapters/${chapterSlug}/preview`, {
     method: 'POST',
     body: content,
@@ -130,7 +134,7 @@ function pushPreview(bookSlug: string, chapterSlug: string, content: string) {
     .then((response) => response.text())
     .then((html) => {
       debug('preview-fetch %dms', performance.now() - start)
-      getPreviewBridge().push(html)
+      getPreviewBridge().push(html, sequence)
     })
     .catch((error: unknown) =>
       console.error(`Failed to render preview for "${chapterSlug}":`, error),
