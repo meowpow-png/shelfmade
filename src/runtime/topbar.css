@@ -10,7 +10,7 @@
 
 .topbar-wordmark {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-wordmark);
   font-weight: 700;
 }
 
@@ -27,7 +27,7 @@
 }
 
 .topbar-crumb {
-  font-size: 18px;
+  font-size: var(--font-size-md);
   color: var(--color-text-secondary);
   text-decoration: none;
 }
@@ -37,6 +37,6 @@
 }
 
 .topbar-crumb-separator {
-  font-size: 18px;
+  font-size: var(--font-size-md);
   color: var(--color-text-secondary);
 }

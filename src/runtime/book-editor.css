@@ -70,7 +70,7 @@ body {
   margin-bottom: 16px;
   background: var(--color-info-background);
   color: var(--color-info);
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
 }
 
 .editor-conflict-banner-actions {
@@ -85,13 +85,13 @@ body {
   color: var(--color-info);
   border-radius: 4px;
   padding: 4px 10px;
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
 .editor-chapter-title {
   color: var(--color-text-secondary);
-  font-size: 0.8em;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -110,7 +110,6 @@ body {
   align-items: center;
   width: 100%;
   text-align: center;
-  font-size: 17px;
 }
 
 .editor-empty-icon {
@@ -132,14 +131,14 @@ body {
 
 .editor-empty-title {
   margin: 0;
-  font-size: 1.3em;
+  font-size: var(--font-size-xl);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .editor-empty-description {
   margin: 10px 0 24px;
-  font-size: 1em;
+  font-size: var(--font-size-md);
   color: var(--color-text-secondary);
 }
 
@@ -149,7 +148,7 @@ body {
   padding: 10px 20px;
   background: var(--color-text-primary);
   color: var(--color-background);
-  font-size: 15px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   cursor: pointer;
 }
@@ -255,7 +254,7 @@ body {
 
 .chapter-nav-title {
   flex: 1;
-  font-size: 17px;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--color-text-primary);
 }
@@ -270,7 +269,7 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 28px;
+  font-size: var(--font-size-2xl);
   line-height: 1;
   cursor: pointer;
   outline: none;
@@ -347,7 +346,7 @@ body {
   border-radius: 8px;
   background: transparent;
   color: var(--color-text-primary);
-  font-size: 16px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -445,7 +444,7 @@ body {
   padding: 8px 10px;
   border-radius: 6px;
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   cursor: pointer;
   outline: none;
@@ -498,14 +497,14 @@ body {
 
 .chapter-delete-title {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .chapter-delete-description {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
@@ -521,7 +520,7 @@ body {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
   outline: none;
