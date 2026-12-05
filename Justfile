@@ -27,6 +27,10 @@ test:
 dev:
     @npm run dev
 
+# Open example book in web editor, with debug logs enabled
+debug:
+    @DEBUG=shelfmade:* npm run dev
+
 # Generate and serve a synthetic book, for profiling repagination cost
 benchmark chapters="40" paragraphs="15" words="100":
     @npm run build
