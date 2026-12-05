@@ -24,6 +24,7 @@ import {
   withOrderLock,
   withTitle,
   writeBookData,
+  type ChapterOverride,
 } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
@@ -32,10 +33,20 @@ import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
 const SRC_DIR = resolve(__dirname, '../../src')
 const PACKAGE_ROOT = resolve(__dirname, '../..')
 
-// Collapses a burst of module-invalidation events into one remount; not book-project configurable
+// Collapses a burst of module-invalidation events
+// into one remount; only matters for external edits
 const PREVIEW_REMOUNT_DEBOUNCE_MS = 200
 
-// Swallows chokidar's own unlink once deleteChapter has already front-run it for that path
+// Batches keystrokes before saving to disk; not book-project configurable
+const EDITOR_SAVE_DEBOUNCE_MS = 200
+
+// Batches keystrokes before pushing to the preview; not book-project configurable
+// Floor is ~50ms: pushPreview responses aren't sequenced,
+// so lower risks resolving out of order
+const EDITOR_PREVIEW_DEBOUNCE_MS = 200
+
+// Swallows chokidar's own unlink once
+// deleteChapter has already front-run it for that path
 const suppressedUnlinks = new WeakMap<ViteDevServer, Set<string>>()
 
 function installUnlinkSuppression(server: ViteDevServer) {
@@ -340,6 +351,24 @@ export async function startViteServer(
     )
   })
 
+  // Renders live editor content, decoupled from saveChapter's success or failure
+  server.middlewares.use((request, response, next) => {
+    const match =
+      request.method === 'POST'
+        ? /^\/books\/([^/]+)\/chapters\/([^/]+)\/preview$/.exec(request.url ?? '')
+        : null
+    const [, slug, chapterSlug] = match ?? []
+
+    if (slug === undefined || chapterSlug === undefined) {
+      next()
+      return
+    }
+
+    previewChapter(server, root, slug, chapterSlug, request, response).catch((error: unknown) =>
+      next(error instanceof Error ? error : new Error(String(error))),
+    )
+  })
+
   server.middlewares.use((request, response, next) => {
     const match =
       request.method === 'DELETE'
@@ -524,6 +553,28 @@ async function saveChapter(
   }
   response.statusCode = 204
   response.end()
+}
+
+async function previewChapter(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  chapterSlug: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const content = await readRequestBody(request)
+  const html = await servePreviewBody(server, root, slug, { bookSlug: slug, chapterSlug, content })
+
+  if (html === null) {
+    response.statusCode = 404
+    response.end('Not found')
+    return
+  }
+
+  response.setHeader('Content-Type', 'text/html')
+  response.setHeader('Cache-Control', 'no-store')
+  response.end(html)
 }
 
 // Closes the delete-during-write race: the file may vanish between the earlier existence check and this write
@@ -908,6 +959,8 @@ async function serveBookPage(server: ViteDevServer, root: string, slug: string, 
     ),
     __SHELFMADE_SLUG_JSON__: JSON.stringify(slug),
     __SHELFMADE_DEBOUNCE_MS__: String(PREVIEW_REMOUNT_DEBOUNCE_MS),
+    __SHELFMADE_EDITOR_SAVE_DEBOUNCE_MS__: String(EDITOR_SAVE_DEBOUNCE_MS),
+    __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__: String(EDITOR_PREVIEW_DEBOUNCE_MS),
     __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/book-page.tsx')}`,
   })
 
@@ -935,8 +988,13 @@ async function servePreviewFrame(server: ViteDevServer, root: string, slug: stri
 }
 
 // Same SSR as servePreviewFrame, minus the document shell
-async function servePreviewBody(server: ViteDevServer, root: string, slug: string) {
-  const books = await resolveBooksViaVite(server, root)
+async function servePreviewBody(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  chapterOverride?: ChapterOverride,
+) {
+  const books = await resolveBooksViaVite(server, root, chapterOverride)
   const book = books.find((candidate) => candidate.slug === slug)
 
   if (!book) return null

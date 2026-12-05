@@ -4,6 +4,7 @@ import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
 import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
+import { getPreviewBridge } from '@/client/preview-bridge'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
 
@@ -22,6 +23,8 @@ declare global {
   interface Window {
     __SHELFMADE_BOOK_SLUG__: string
     __SHELFMADE_REMOUNT_DEBOUNCE_MS__: number
+    __SHELFMADE_SAVE_DEBOUNCE_MS__: number
+    __SHELFMADE_PREVIEW_DEBOUNCE_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
   }
 }
@@ -30,6 +33,15 @@ const container = document.getElementById('book-root')
 
 if (container) {
   scheduleMount(container)
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const previewBridgeHot = import.meta.hot
+if (!previewBridgeHot?.data.previewBridgeWired) {
+  if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
+  getPreviewBridge().subscribe((html) => {
+    if (container) requestMount(container, html)
+  })
 }
 
 const editorContainer = document.getElementById('editor-root')
@@ -111,7 +123,8 @@ function renderEditor(
   root.render(
     <Editor
       bookSlug={window.__SHELFMADE_BOOK_SLUG__}
-      saveDebounceMs={window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__}
+      saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
+      previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
     />,
   )
   chapterNavRoot?.render(<ChapterNav bookSlug={window.__SHELFMADE_BOOK_SLUG__} />)
@@ -120,6 +133,10 @@ function renderEditor(
 
 function fetchChapters(bookSlug: string): Promise<EditorChapter[]> {
   return fetch(`/${bookSlug}-chapters`).then((response) => response.json())
+}
+
+function fetchPreviewBody(bookSlug: string): Promise<string> {
+  return fetch(`/${bookSlug}-preview-body`).then((response) => response.text())
 }
 
 // Debounces saves into one remount; timer lives on hot.data since module scope resets on reload
@@ -149,11 +166,10 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
-let mountState: { mounting: boolean; pending: boolean } | undefined
+let mountState: { mounting: boolean; pending: boolean; pendingHtml?: string } | undefined
 
-// Coalesces mounts that land while one is already running into a single rerun after,
-// so repaginate() never races itself over shared frame state.
-function requestMount(container: HTMLElement) {
+// Coalesces mounts so repaginate() never races itself over shared frame state; carries a pushed html into the rerun
+function requestMount(container: HTMLElement, html?: string) {
   const hot = import.meta.hot
   const state = hot
     ? (hot.data.mountState ??= { mounting: false, pending: false })
@@ -161,42 +177,47 @@ function requestMount(container: HTMLElement) {
 
   if (state.mounting) {
     state.pending = true
+    // A pushed html is fresher than anything a coalesced fetch-based rerun would read
+    if (html !== undefined) state.pendingHtml = html
     return
   }
 
   state.mounting = true
-  mount(container).finally(() => {
+  mount(container, html).finally(() => {
     state.mounting = false
     if (state.pending) {
+      const pendingHtml = state.pendingHtml
       state.pending = false
-      requestMount(container)
+      state.pendingHtml = undefined
+      requestMount(container, pendingHtml)
     }
   })
 }
 
-async function mount(container: HTMLElement) {
+async function mount(container: HTMLElement, html?: string) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame)
+  await repaginate(computeFrame, displayFrame, html)
   // display:block avoids default inline's baseline descender gap, which overflowed the page
   displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
   container.style.visibility = ''
 }
 
-// Paginates fresh content in the hidden
-// compute frame, then moves the result into the display frame
-async function repaginate(computeFrame: HTMLIFrameElement, displayFrame: HTMLIFrameElement) {
+// Paginates in the hidden compute frame then moves the result to the display frame; pushedHtml skips the fetch
+async function repaginate(
+  computeFrame: HTMLIFrameElement,
+  displayFrame: HTMLIFrameElement,
+  pushedHtml?: string,
+) {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
   const displayDoc = displayFrame.contentDocument!
   const hot = import.meta.hot
 
-  const html = await fetch(`/${window.__SHELFMADE_BOOK_SLUG__}-preview-body`).then((response) =>
-    response.text(),
-  )
+  const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
   const template = computeDoc.createElement('template')
   template.innerHTML = html
   const content = computeDoc.createDocumentFragment()

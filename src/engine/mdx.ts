@@ -6,12 +6,8 @@ import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 
 import { type MDXModule } from 'mdx/types'
 
-// Explicit return type: a spread object literal doesn't keep MDXModule's index
-// signature on its own, which would drop access to the dynamically-injected
-// `frontmatter` export
-export function readMdx(path: string): MDXModule & { source: string } {
-  const source = readFileSync(path, 'utf-8')
-
+// Explicit return type, since a spread object literal drops MDXModule's dynamic frontmatter export
+export function evaluateMdx(source: string, label: string): MDXModule & { source: string } {
   try {
     const mdxModule = evaluateSync(source, {
       Fragment,
@@ -21,6 +17,10 @@ export function readMdx(path: string): MDXModule & { source: string } {
     })
     return { ...mdxModule, source }
   } catch (error) {
-    throw new Error(`${path}: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`${label}: ${error instanceof Error ? error.message : String(error)}`)
   }
+}
+
+export function readMdx(path: string): MDXModule & { source: string } {
+  return evaluateMdx(readFileSync(path, 'utf-8'), path)
 }
