@@ -43,7 +43,7 @@ const EDITOR_SAVE_DEBOUNCE_MS = 200
 // Batches keystrokes before pushing to the preview; not book-project configurable
 // Floor is ~50ms: pushPreview responses aren't sequenced,
 // so lower risks resolving out of order
-const EDITOR_PREVIEW_DEBOUNCE_MS = 200
+const EDITOR_PREVIEW_DEBOUNCE_MS = 50
 
 // Swallows chokidar's own unlink once
 // deleteChapter has already front-run it for that path
