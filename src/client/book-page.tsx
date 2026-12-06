@@ -342,6 +342,25 @@ function buildContentFragment(computeDoc: Document, html: string): DocumentFragm
   return content
 }
 
+// Avoids a late image resize racing the per-page resize observer after teardown
+async function waitForImages(root: HTMLElement) {
+  const images = Array.from(root.querySelectorAll('img'))
+  await Promise.all(
+    images.map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => undefined))),
+  )
+}
+
+// Compute frame is one-shot and hidden, so pagedjs's resize-driven relayout never has a legitimate target
+function disableResizeObserver(computeWin: PreviewWindow) {
+  const marked = computeWin as unknown as {
+    __resizeObserverDisabled?: boolean
+    ResizeObserver: typeof ResizeObserver
+  }
+  if (marked.__resizeObserverDisabled) return
+  marked.__resizeObserverDisabled = true
+  marked.ResizeObserver.prototype.observe = () => {}
+}
+
 // Paginates one chapter in isolation and stores only its own cache entry
 async function paginateChapterIntoCache(
   computeDoc: Document,
@@ -349,8 +368,11 @@ async function paginateChapterIntoCache(
   chapterSection: HTMLElement,
   slug: string,
 ) {
+  disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
   const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+
+  await waitForImages(chapterSection)
 
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)
@@ -546,6 +568,7 @@ async function repaginate(
     : null
   const previewContent: Node = chapterSection ?? content
 
+  disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
   const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
 
