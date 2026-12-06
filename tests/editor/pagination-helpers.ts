@@ -1,0 +1,36 @@
+import { type Page } from '@playwright/test'
+
+function displayFrame(page: Page) {
+  return page.frames().find((candidate) => candidate.url().includes('-display-frame'))!
+}
+
+// Strips zero-width hyphenation markers pagedjs inserts between letters, which break toContain()/toMatch()
+export function displayFrameText(page: Page): Promise<string> {
+  return displayFrame(page)
+    .locator('body')
+    .innerText()
+    .then((text) => text.replace(/[\u200b\u2060]/g, ''))
+}
+
+// The counter-reset string book-page.tsx's withPageOffset/propagateAllOffsets patches
+async function pagesStyle(page: Page): Promise<string> {
+  return (await displayFrame(page).locator('.pagedjs_pages').getAttribute('style')) ?? ''
+}
+
+export async function getPageOffset(page: Page): Promise<number> {
+  const match = (await pagesStyle(page)).match(/\bpage (-?\d+)/)
+  return match ? Number(match[1]) : NaN
+}
+
+export async function getOwnPageCount(page: Page): Promise<number> {
+  const match = (await pagesStyle(page)).match(/--pagedjs-page-count:\s*(\d+)/)
+  return match ? Number(match[1]) : NaN
+}
+
+// Replaces the whole chapter body, unlike typeInContent's prepend, so edits are mutually exclusive
+export async function replaceContent(page: Page, text: string) {
+  await page.locator('.cm-content').click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Control+Shift+End')
+  await page.keyboard.type(text)
+}

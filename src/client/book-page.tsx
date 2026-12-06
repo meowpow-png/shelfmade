@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
+import { Editor, flushPendingSave, splitFrontmatter, type EditorChapter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
@@ -18,7 +18,7 @@ const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
   removeStyles(doc?: Document): unknown[]
-  chunker: { removePages(): void; pages: unknown[] }
+  chunker: { removePages(): void; pages: { removeListeners(): void }[] }
   polisher: { inserted: HTMLStyleElement[] }
 }
 
@@ -46,9 +46,9 @@ if (container) {
 const previewBridgeHot = import.meta.hot
 if (!previewBridgeHot?.data.previewBridgeWired) {
   if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
-  // sequence was reserved when the push was sent; requestMount uses it to judge staleness
-  getPreviewBridge().subscribe((html, sequence) => {
-    if (container) requestMount(container, html, sequence)
+  // chapterSlug is the chapter this html was rendered for, not whatever's selected now
+  getPreviewBridge().subscribe((html, sequence, chapterSlug) => {
+    if (container) requestMount(container, html, sequence, false, chapterSlug)
   })
 }
 
@@ -75,26 +75,39 @@ if (editorContainer) {
 const chaptersHot = import.meta.hot
 if (!chaptersHot?.data.chaptersWired) {
   if (chaptersHot) chaptersHot.data.chaptersWired = true
-  // Tracked only to notice a slug vanishing on delete; new slugs are detected by cache absence instead
-  let knownSlugs = new Set(
+  // Tracks each slug's last-seen body so an on-disk edit to an already-cached chapter is noticed.
+  // Frontmatter (e.g. a rename) is excluded since it never reaches the rendered preview.
+  let knownBodyBySlug = new Map(
     getChaptersStore()
       .getSnapshot()
-      .map((chapter) => chapter.slug),
+      .map((chapter) => [chapter.slug, splitFrontmatter(chapter.content).body]),
   )
   getChaptersStore().subscribe(() => {
     const cache = getPaginationCache()
     const nextChapters = getChaptersStore().getSnapshot()
-    const nextSlugs = new Set(nextChapters.map((chapter) => chapter.slug))
+    const nextBodyBySlug = new Map(
+      nextChapters.map((chapter) => [chapter.slug, splitFrontmatter(chapter.content).body]),
+    )
 
     nextChapters.forEach((chapter) => {
-      if (!cache.has(chapter.slug)) backgroundPaginateNewChapter(chapter.slug)
+      const previousBody = knownBodyBySlug.get(chapter.slug)
+      const nextBody = nextBodyBySlug.get(chapter.slug)
+      if (!cache.has(chapter.slug)) {
+        backgroundPaginateNewChapter(chapter.slug)
+      } else if (previousBody !== undefined && previousBody !== nextBody) {
+        // Selected chapter's own edit already repaginates via repaginate(); only catch up the rest
+        if (chapter.slug !== getSelectedChapterStore().getSnapshot()) {
+          cache.delete(chapter.slug)
+          backgroundPaginateNewChapter(chapter.slug)
+        }
+      }
     })
 
     // Mirrors discardEditorView(slug): a deleted chapter's own cache entry can't be served stale
-    knownSlugs.forEach((slug) => {
-      if (!nextSlugs.has(slug)) cache.delete(slug)
+    knownBodyBySlug.forEach((_body, slug) => {
+      if (!nextBodyBySlug.has(slug)) cache.delete(slug)
     })
-    knownSlugs = nextSlugs
+    knownBodyBySlug = nextBodyBySlug
 
     // Covers create/delete/reorder/rename in one place, cheap even when nothing actually shifted
     propagateAllOffsets()
@@ -216,17 +229,43 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
-let mountState:
-  | {
-      mounting: boolean
-      pending: boolean
-      pendingHtml?: string
-      pendingSequence?: number
-      pendingIsSwitch: boolean
-      lastApplied: number
-    }
-  | undefined
+interface QueuedMount {
+  html: string | undefined
+  sequence: number
+  isSwitch: boolean
+  targetSlug: string | undefined
+}
+
+interface MountState {
+  // The slug being computed right now, or undefined if nothing is mounting
+  mountingSlug: string | undefined
+  // A FIFO queue so a mount request already waiting is never overwritten by a later one
+  pendingQueue: QueuedMount[]
+  lastApplied: number
+  appliedSequence: number
+}
+
+let mountState: MountState | undefined
 let lastFullBookHtml: string | undefined
+
+function getMountState(): MountState {
+  const hot = import.meta.hot
+  const initial: MountState = {
+    mountingSlug: undefined,
+    pendingQueue: [],
+    lastApplied: -1,
+    appliedSequence: -1,
+  }
+  return hot ? (hot.data.mountState ??= initial) : (mountState ??= initial)
+}
+
+// Lets a later-sequenced display write always win, even if an earlier-sequenced pass finishes last
+function claimDisplayApplication(sequence: number): boolean {
+  const state = getMountState()
+  if (sequence < state.appliedSequence) return false
+  state.appliedSequence = sequence
+  return true
+}
 
 function getLastFullBookHtml(): string | undefined {
   const hot = import.meta.hot
@@ -342,6 +381,25 @@ function buildContentFragment(computeDoc: Document, html: string): DocumentFragm
   return content
 }
 
+// Avoids a late image resize racing the per-page resize observer after teardown
+async function waitForImages(root: HTMLElement) {
+  const images = Array.from(root.querySelectorAll('img'))
+  await Promise.all(
+    images.map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => undefined))),
+  )
+}
+
+// Compute frame is one-shot and hidden, so pagedjs's resize-driven relayout never has a legitimate target
+function disableResizeObserver(computeWin: PreviewWindow) {
+  const marked = computeWin as unknown as {
+    __resizeObserverDisabled?: boolean
+    ResizeObserver: typeof ResizeObserver
+  }
+  if (marked.__resizeObserverDisabled) return
+  marked.__resizeObserverDisabled = true
+  marked.ResizeObserver.prototype.observe = () => {}
+}
+
 // Paginates one chapter in isolation and stores only its own cache entry
 async function paginateChapterIntoCache(
   computeDoc: Document,
@@ -349,8 +407,11 @@ async function paginateChapterIntoCache(
   chapterSection: HTMLElement,
   slug: string,
 ) {
+  disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
   const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+
+  await waitForImages(chapterSection)
 
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)
@@ -364,6 +425,9 @@ async function paginateChapterIntoCache(
 
   const displayStyles = newPreviewer.polisher.inserted
   cacheChapterPagination(computeWin, slug, pages, displayStyles, newPreviewer.chunker.pages.length)
+
+  // Silences each page's resize observer without removing its element, which removePages() would do and gut the cache
+  newPreviewer.chunker.pages.forEach((page) => page.removeListeners())
 
   // Detached only now, so compute-frame passes for later chapters don't accumulate this one's CSS
   displayStyles.forEach((style) => style.remove())
@@ -426,58 +490,68 @@ async function paginateNewChapterWork(container: HTMLElement, slug: string) {
   await paginateChapterIntoCache(computeDoc, computeWin, chapterSection, slug)
 }
 
+// A cache-hit switch needs no compute-frame work, so it skips the shared queue and applies directly
+function applyCachedSwitch(container: HTMLElement, entry: ChapterCacheEntry, sequence: number) {
+  getDisplayFrame(container).then((displayFrame) => {
+    if (!claimDisplayApplication(sequence)) return
+    swapIntoDisplay(displayFrame.contentDocument!, entry.pages, entry.displayStyles)
+  })
+}
+
 // Coalesces mounts so repaginate() never races itself; drops a call whose sequence is older than one already applied
 function requestMount(
   container: HTMLElement,
   html: string | undefined,
   sequence: number,
   isSwitch = false,
+  targetSlug?: string,
 ) {
-  const hot = import.meta.hot
-  const state = hot
-    ? (hot.data.mountState ??= {
-        mounting: false,
-        pending: false,
-        lastApplied: -1,
-        pendingIsSwitch: false,
-      })
-    : (mountState ??= { mounting: false, pending: false, lastApplied: -1, pendingIsSwitch: false })
+  const state = getMountState()
 
   if (sequence < state.lastApplied) return
   state.lastApplied = sequence
 
-  if (state.mounting) {
-    state.pending = true
-    state.pendingSequence = sequence
-    state.pendingIsSwitch = isSwitch
-    // A pushed html is fresher than anything a coalesced fetch-based rerun would read
-    if (html !== undefined) state.pendingHtml = html
+  const selectedSlug = getSelectedChapterStore().getSnapshot()
+
+  // Skip the fast path only if the in-flight mount is writing to this same slug's cache entry
+  if (isSwitch && state.mountingSlug !== selectedSlug) {
+    const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
+    if (cachedEntry) {
+      applyCachedSwitch(container, cachedEntry, sequence)
+      return
+    }
+  }
+
+  if (state.mountingSlug !== undefined) {
+    state.pendingQueue.push({ html, sequence, isSwitch, targetSlug })
     return
   }
 
-  state.mounting = true
-  queueComputeWork(() => mount(container, html, isSwitch)).finally(() => {
-    state.mounting = false
-    if (state.pending) {
-      const pendingHtml = state.pendingHtml
-      const pendingSequence = state.pendingSequence!
-      const pendingIsSwitch = state.pendingIsSwitch
-      state.pending = false
-      state.pendingHtml = undefined
-      state.pendingSequence = undefined
-      state.pendingIsSwitch = false
-      requestMount(container, pendingHtml, pendingSequence, pendingIsSwitch)
+  state.mountingSlug = targetSlug ?? selectedSlug
+  queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
+    state.mountingSlug = undefined
+    // Drain past any queued items that went stale while this mount was in flight
+    while (state.pendingQueue.length > 0) {
+      const next = state.pendingQueue.shift()!
+      if (next.sequence < state.lastApplied) continue
+      requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
+      break
     }
   })
 }
 
-async function mount(container: HTMLElement, html?: string, isSwitch = false) {
+async function mount(
+  container: HTMLElement,
+  html: string | undefined,
+  sequence: number,
+  targetSlug?: string,
+) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame, html, isSwitch)
+  await repaginate(computeFrame, displayFrame, sequence, html, targetSlug)
   // display:block avoids default inline's baseline descender gap, which overflowed the page
   displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
   container.style.visibility = ''
@@ -487,8 +561,9 @@ async function mount(container: HTMLElement, html?: string, isSwitch = false) {
 async function repaginate(
   computeFrame: HTMLIFrameElement,
   displayFrame: HTMLIFrameElement,
+  sequence: number,
   pushedHtml?: string,
-  isSwitch = false,
+  targetSlug?: string,
 ) {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
@@ -500,16 +575,8 @@ async function repaginate(
 
   const cache = getPaginationCache()
   const selectedSlug = getSelectedChapterStore().getSnapshot()
-
-  // A switch never changes a chapter's own content, so its cache entry can be trusted outright
-  if (isSwitch) {
-    const switchEntry = selectedSlug ? cache.get(selectedSlug) : undefined
-    if (switchEntry) {
-      swapIntoDisplay(displayDoc, switchEntry.pages, switchEntry.displayStyles)
-      debug('repaginate-total %dms', performance.now() - repaginateStart)
-      return
-    }
-  }
+  // The chapter to paginate/cache; only display it if it's still the one on screen
+  const effectiveSlug = targetSlug ?? selectedSlug
 
   const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
   if (hot) {
@@ -530,19 +597,22 @@ async function repaginate(
   }
 
   // Scopes pagination to the chapter being edited/viewed, not the whole book
-  const cachedEntry = selectedSlug ? cache.get(selectedSlug) : undefined
+  const cachedEntry = effectiveSlug ? cache.get(effectiveSlug) : undefined
 
   if (coldLoad && cachedEntry) {
-    swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
+    if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
+      swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
+    }
     debug('repaginate-total %dms', performance.now() - repaginateStart)
     return
   }
 
-  const chapterSection = selectedSlug
-    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(selectedSlug)}"]`)
+  const chapterSection = effectiveSlug
+    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(effectiveSlug)}"]`)
     : null
   const previewContent: Node = chapterSection ?? content
 
+  disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
   const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
 
@@ -571,10 +641,10 @@ async function repaginate(
   }
 
   // Overwrites only this slug's entry, so an edit can't leave any other chapter's cache stale
-  if (selectedSlug && chapterSection) {
+  if (effectiveSlug && chapterSection) {
     cacheChapterPagination(
       computeWin,
-      selectedSlug,
+      effectiveSlug,
       pages,
       newPreviewer.polisher.inserted,
       newPreviewer.chunker.pages.length,
@@ -584,7 +654,10 @@ async function repaginate(
   }
 
   renderTarget.remove()
-  swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
+  // A push for a chapter the user has since switched away from updates the cache only, never the display
+  if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
+    swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
+  }
   debug('repaginate-total %dms', performance.now() - repaginateStart)
 }
 

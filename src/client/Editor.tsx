@@ -29,7 +29,7 @@ interface EditorProps {
 // Content includes frontmatter; editor edits body only, re-attaching it on save
 const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n*/
 
-function splitFrontmatter(source: string): { frontmatter: string; body: string } {
+export function splitFrontmatter(source: string): { frontmatter: string; body: string } {
   const match = source.match(FRONTMATTER_PATTERN)
   return match
     ? { frontmatter: match[0], body: source.slice(match[0].length) }
@@ -134,7 +134,7 @@ function pushPreview(bookSlug: string, chapterSlug: string, content: string) {
     .then((response) => response.text())
     .then((html) => {
       debug('preview-fetch %dms', performance.now() - start)
-      getPreviewBridge().push(html, sequence)
+      getPreviewBridge().push(html, sequence, chapterSlug)
     })
     .catch((error: unknown) =>
       console.error(`Failed to render preview for "${chapterSlug}":`, error),
@@ -212,10 +212,13 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
         saveChapterNow(bookSlug, previous.slug, previous.frontmatter + view.state.doc.toString())
     }
 
-    // Outgoing chapter's preview is moot once it's no longer shown; nothing to flush
+    // A pending preview still reflects a real edit, so flush it rather than dropping it on switch
     if (previous && previewTimerRef.current !== undefined) {
       clearTimeout(previewTimerRef.current)
       previewTimerRef.current = undefined
+      const view = getEditorViewCache().get(previous.slug)
+      if (view)
+        pushPreview(bookSlug, previous.slug, previous.frontmatter + view.state.doc.toString())
     }
 
     activeChapterRef.current = {
