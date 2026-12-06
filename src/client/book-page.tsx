@@ -46,9 +46,9 @@ if (container) {
 const previewBridgeHot = import.meta.hot
 if (!previewBridgeHot?.data.previewBridgeWired) {
   if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
-  // sequence was reserved when the push was sent; requestMount uses it to judge staleness
-  getPreviewBridge().subscribe((html, sequence) => {
-    if (container) requestMount(container, html, sequence)
+  // chapterSlug is the chapter this html was rendered for, not whatever's selected now
+  getPreviewBridge().subscribe((html, sequence, chapterSlug) => {
+    if (container) requestMount(container, html, sequence, false, chapterSlug)
   })
 }
 
@@ -229,12 +229,17 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
+interface QueuedMount {
+  html: string | undefined
+  sequence: number
+  isSwitch: boolean
+  targetSlug: string | undefined
+}
+
 interface MountState {
   mounting: boolean
-  pending: boolean
-  pendingHtml?: string
-  pendingSequence?: number
-  pendingIsSwitch: boolean
+  // A FIFO queue so a mount request already waiting is never overwritten by a later one
+  pendingQueue: QueuedMount[]
   lastApplied: number
   appliedSequence: number
 }
@@ -246,9 +251,8 @@ function getMountState(): MountState {
   const hot = import.meta.hot
   const initial: MountState = {
     mounting: false,
-    pending: false,
+    pendingQueue: [],
     lastApplied: -1,
-    pendingIsSwitch: false,
     appliedSequence: -1,
   }
   return hot ? (hot.data.mountState ??= initial) : (mountState ??= initial)
@@ -499,13 +503,15 @@ function requestMount(
   html: string | undefined,
   sequence: number,
   isSwitch = false,
+  targetSlug?: string,
 ) {
   const state = getMountState()
 
   if (sequence < state.lastApplied) return
   state.lastApplied = sequence
 
-  if (isSwitch) {
+  // Skip the fast path while mounting, or a cache read here could race the write in flight
+  if (isSwitch && !state.mounting) {
     const selectedSlug = getSelectedChapterStore().getSnapshot()
     const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
     if (cachedEntry) {
@@ -515,37 +521,30 @@ function requestMount(
   }
 
   if (state.mounting) {
-    state.pending = true
-    state.pendingSequence = sequence
-    state.pendingIsSwitch = isSwitch
-    // A pushed html is fresher than anything a coalesced fetch-based rerun would read
-    if (html !== undefined) state.pendingHtml = html
+    state.pendingQueue.push({ html, sequence, isSwitch, targetSlug })
     return
   }
 
   state.mounting = true
-  queueComputeWork(() => mount(container, html, sequence)).finally(() => {
+  queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
     state.mounting = false
-    if (state.pending) {
-      const pendingHtml = state.pendingHtml
-      const pendingSequence = state.pendingSequence!
-      const pendingIsSwitch = state.pendingIsSwitch
-      state.pending = false
-      state.pendingHtml = undefined
-      state.pendingSequence = undefined
-      state.pendingIsSwitch = false
-      requestMount(container, pendingHtml, pendingSequence, pendingIsSwitch)
-    }
+    const next = state.pendingQueue.shift()
+    if (next) requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
   })
 }
 
-async function mount(container: HTMLElement, html: string | undefined, sequence: number) {
+async function mount(
+  container: HTMLElement,
+  html: string | undefined,
+  sequence: number,
+  targetSlug?: string,
+) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame, sequence, html)
+  await repaginate(computeFrame, displayFrame, sequence, html, targetSlug)
   // display:block avoids default inline's baseline descender gap, which overflowed the page
   displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
   container.style.visibility = ''
@@ -557,6 +556,7 @@ async function repaginate(
   displayFrame: HTMLIFrameElement,
   sequence: number,
   pushedHtml?: string,
+  targetSlug?: string,
 ) {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
@@ -568,6 +568,8 @@ async function repaginate(
 
   const cache = getPaginationCache()
   const selectedSlug = getSelectedChapterStore().getSnapshot()
+  // The chapter to paginate/cache; only display it if it's still the one on screen
+  const effectiveSlug = targetSlug ?? selectedSlug
 
   const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
   if (hot) {
@@ -588,18 +590,18 @@ async function repaginate(
   }
 
   // Scopes pagination to the chapter being edited/viewed, not the whole book
-  const cachedEntry = selectedSlug ? cache.get(selectedSlug) : undefined
+  const cachedEntry = effectiveSlug ? cache.get(effectiveSlug) : undefined
 
   if (coldLoad && cachedEntry) {
-    if (claimDisplayApplication(sequence)) {
+    if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
       swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
     }
     debug('repaginate-total %dms', performance.now() - repaginateStart)
     return
   }
 
-  const chapterSection = selectedSlug
-    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(selectedSlug)}"]`)
+  const chapterSection = effectiveSlug
+    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(effectiveSlug)}"]`)
     : null
   const previewContent: Node = chapterSection ?? content
 
@@ -632,10 +634,10 @@ async function repaginate(
   }
 
   // Overwrites only this slug's entry, so an edit can't leave any other chapter's cache stale
-  if (selectedSlug && chapterSection) {
+  if (effectiveSlug && chapterSection) {
     cacheChapterPagination(
       computeWin,
-      selectedSlug,
+      effectiveSlug,
       pages,
       newPreviewer.polisher.inserted,
       newPreviewer.chunker.pages.length,
@@ -645,7 +647,8 @@ async function repaginate(
   }
 
   renderTarget.remove()
-  if (claimDisplayApplication(sequence)) {
+  // A push for a chapter the user has since switched away from updates the cache only, never the display
+  if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
     swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
   }
   debug('repaginate-total %dms', performance.now() - repaginateStart)

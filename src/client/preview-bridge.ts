@@ -2,17 +2,17 @@
 const hot = import.meta.hot
 
 function createPreviewBridge() {
-  const listeners = new Set<(html: string, sequence: number) => void>()
+  const listeners = new Set<(html: string, sequence: number, chapterSlug?: string) => void>()
   let sequence = 0
   let lastLivePushAt = 0
   return {
-    subscribe(listener: (html: string, sequence: number) => void) {
+    subscribe(listener: (html: string, sequence: number, chapterSlug?: string) => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    // Sequence reflects send order, not resolve order, so listeners can drop stale responses
-    push(html: string, sequence: number) {
-      listeners.forEach((listener) => listener(html, sequence))
+    // Sequence reflects send order, not resolve order; chapterSlug is the chapter this was rendered for
+    push(html: string, sequence: number, chapterSlug?: string) {
+      listeners.forEach((listener) => listener(html, sequence, chapterSlug))
     },
     // Shared by every mount trigger (live edit, HMR remount, chapter switch) on one clock
     reserveSequence(): number {
