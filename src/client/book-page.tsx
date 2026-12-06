@@ -216,17 +216,38 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
-let mountState:
-  | {
-      mounting: boolean
-      pending: boolean
-      pendingHtml?: string
-      pendingSequence?: number
-      pendingIsSwitch: boolean
-      lastApplied: number
-    }
-  | undefined
+interface MountState {
+  mounting: boolean
+  pending: boolean
+  pendingHtml?: string
+  pendingSequence?: number
+  pendingIsSwitch: boolean
+  lastApplied: number
+  appliedSequence: number
+}
+
+let mountState: MountState | undefined
 let lastFullBookHtml: string | undefined
+
+function getMountState(): MountState {
+  const hot = import.meta.hot
+  const initial: MountState = {
+    mounting: false,
+    pending: false,
+    lastApplied: -1,
+    pendingIsSwitch: false,
+    appliedSequence: -1,
+  }
+  return hot ? (hot.data.mountState ??= initial) : (mountState ??= initial)
+}
+
+// Lets a later-sequenced display write always win, even if an earlier-sequenced pass finishes last
+function claimDisplayApplication(sequence: number): boolean {
+  const state = getMountState()
+  if (sequence < state.appliedSequence) return false
+  state.appliedSequence = sequence
+  return true
+}
 
 function getLastFullBookHtml(): string | undefined {
   const hot = import.meta.hot
@@ -451,6 +472,14 @@ async function paginateNewChapterWork(container: HTMLElement, slug: string) {
   await paginateChapterIntoCache(computeDoc, computeWin, chapterSection, slug)
 }
 
+// A cache-hit switch needs no compute-frame work, so it skips the shared queue and applies directly
+function applyCachedSwitch(container: HTMLElement, entry: ChapterCacheEntry, sequence: number) {
+  getDisplayFrame(container).then((displayFrame) => {
+    if (!claimDisplayApplication(sequence)) return
+    swapIntoDisplay(displayFrame.contentDocument!, entry.pages, entry.displayStyles)
+  })
+}
+
 // Coalesces mounts so repaginate() never races itself; drops a call whose sequence is older than one already applied
 function requestMount(
   container: HTMLElement,
@@ -458,18 +487,19 @@ function requestMount(
   sequence: number,
   isSwitch = false,
 ) {
-  const hot = import.meta.hot
-  const state = hot
-    ? (hot.data.mountState ??= {
-        mounting: false,
-        pending: false,
-        lastApplied: -1,
-        pendingIsSwitch: false,
-      })
-    : (mountState ??= { mounting: false, pending: false, lastApplied: -1, pendingIsSwitch: false })
+  const state = getMountState()
 
   if (sequence < state.lastApplied) return
   state.lastApplied = sequence
+
+  if (isSwitch) {
+    const selectedSlug = getSelectedChapterStore().getSnapshot()
+    const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
+    if (cachedEntry) {
+      applyCachedSwitch(container, cachedEntry, sequence)
+      return
+    }
+  }
 
   if (state.mounting) {
     state.pending = true
@@ -481,7 +511,7 @@ function requestMount(
   }
 
   state.mounting = true
-  queueComputeWork(() => mount(container, html, isSwitch)).finally(() => {
+  queueComputeWork(() => mount(container, html, sequence)).finally(() => {
     state.mounting = false
     if (state.pending) {
       const pendingHtml = state.pendingHtml
@@ -496,13 +526,13 @@ function requestMount(
   })
 }
 
-async function mount(container: HTMLElement, html?: string, isSwitch = false) {
+async function mount(container: HTMLElement, html: string | undefined, sequence: number) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame, html, isSwitch)
+  await repaginate(computeFrame, displayFrame, sequence, html)
   // display:block avoids default inline's baseline descender gap, which overflowed the page
   displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
   container.style.visibility = ''
@@ -512,8 +542,8 @@ async function mount(container: HTMLElement, html?: string, isSwitch = false) {
 async function repaginate(
   computeFrame: HTMLIFrameElement,
   displayFrame: HTMLIFrameElement,
+  sequence: number,
   pushedHtml?: string,
-  isSwitch = false,
 ) {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
@@ -525,16 +555,6 @@ async function repaginate(
 
   const cache = getPaginationCache()
   const selectedSlug = getSelectedChapterStore().getSnapshot()
-
-  // A switch never changes a chapter's own content, so its cache entry can be trusted outright
-  if (isSwitch) {
-    const switchEntry = selectedSlug ? cache.get(selectedSlug) : undefined
-    if (switchEntry) {
-      swapIntoDisplay(displayDoc, switchEntry.pages, switchEntry.displayStyles)
-      debug('repaginate-total %dms', performance.now() - repaginateStart)
-      return
-    }
-  }
 
   const html = pushedHtml ?? (await fetchPreviewBody(window.__SHELFMADE_BOOK_SLUG__))
   if (hot) {
@@ -558,7 +578,9 @@ async function repaginate(
   const cachedEntry = selectedSlug ? cache.get(selectedSlug) : undefined
 
   if (coldLoad && cachedEntry) {
-    swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
+    if (claimDisplayApplication(sequence)) {
+      swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
+    }
     debug('repaginate-total %dms', performance.now() - repaginateStart)
     return
   }
@@ -610,7 +632,9 @@ async function repaginate(
   }
 
   renderTarget.remove()
-  swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
+  if (claimDisplayApplication(sequence)) {
+    swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
+  }
   debug('repaginate-total %dms', performance.now() - repaginateStart)
 }
 
