@@ -42,9 +42,24 @@ Read `.github/ISSUE_TEMPLATE/bug_report.yml`. Mirror its fields as `##` headers 
 
 ## Content rules
 
-- Fields describing the problem must trace to code read this session (file:line). No speculation.
-- Fields describing the environment must come from a value actually checked. Never guess.
-- Anything not directly checkable: ask the user.
+- No em dashes, anywhere
+- Fields describing the problem must trace to code read this session (file:line)
+- Fields describing the environment must come from a value actually checked
+- Anything not directly checkable: ask the user
+- Never inline code for commit hashes or file:line refs
+
+### Titles
+
+- State the problem, not the mechanism
+- Plain sentence fragment, no trailing period
+
+### Body
+
+- Plain prose for narrative fields
+- Reproduction steps: numbered, concrete actions
+- Group detail into short bullet lists, don't thread it through sentences
+- Inline code only for things a user types or sees (e.g., command, selector, a property name)
+- Note explicitly if found via code review instead of live repro
 
 ## Before posting
 
