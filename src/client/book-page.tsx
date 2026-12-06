@@ -18,7 +18,7 @@ const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
   removeStyles(doc?: Document): unknown[]
-  chunker: { removePages(): void; pages: unknown[] }
+  chunker: { removePages(): void; pages: { removeListeners(): void }[] }
   polisher: { inserted: HTMLStyleElement[] }
 }
 
@@ -364,6 +364,9 @@ async function paginateChapterIntoCache(
 
   const displayStyles = newPreviewer.polisher.inserted
   cacheChapterPagination(computeWin, slug, pages, displayStyles, newPreviewer.chunker.pages.length)
+
+  // Silences each page's resize observer without removing its element, which removePages() would do and gut the cache
+  newPreviewer.chunker.pages.forEach((page) => page.removeListeners())
 
   // Detached only now, so compute-frame passes for later chapters don't accumulate this one's CSS
   displayStyles.forEach((style) => style.remove())
