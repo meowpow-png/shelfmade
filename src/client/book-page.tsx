@@ -528,8 +528,13 @@ function requestMount(
   state.mounting = true
   queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
     state.mounting = false
-    const next = state.pendingQueue.shift()
-    if (next) requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
+    // Drain past any queued items that went stale while this mount was in flight
+    while (state.pendingQueue.length > 0) {
+      const next = state.pendingQueue.shift()!
+      if (next.sequence < state.lastApplied) continue
+      requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
+      break
+    }
   })
 }
 
