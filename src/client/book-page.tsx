@@ -237,7 +237,8 @@ interface QueuedMount {
 }
 
 interface MountState {
-  mounting: boolean
+  // The slug being computed right now, or undefined if nothing is mounting
+  mountingSlug: string | undefined
   // A FIFO queue so a mount request already waiting is never overwritten by a later one
   pendingQueue: QueuedMount[]
   lastApplied: number
@@ -250,7 +251,7 @@ let lastFullBookHtml: string | undefined
 function getMountState(): MountState {
   const hot = import.meta.hot
   const initial: MountState = {
-    mounting: false,
+    mountingSlug: undefined,
     pendingQueue: [],
     lastApplied: -1,
     appliedSequence: -1,
@@ -510,9 +511,10 @@ function requestMount(
   if (sequence < state.lastApplied) return
   state.lastApplied = sequence
 
-  // Skip the fast path while mounting, or a cache read here could race the write in flight
-  if (isSwitch && !state.mounting) {
-    const selectedSlug = getSelectedChapterStore().getSnapshot()
+  const selectedSlug = getSelectedChapterStore().getSnapshot()
+
+  // Skip the fast path only if the in-flight mount is writing to this same slug's cache entry
+  if (isSwitch && state.mountingSlug !== selectedSlug) {
     const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
     if (cachedEntry) {
       applyCachedSwitch(container, cachedEntry, sequence)
@@ -520,14 +522,14 @@ function requestMount(
     }
   }
 
-  if (state.mounting) {
+  if (state.mountingSlug !== undefined) {
     state.pendingQueue.push({ html, sequence, isSwitch, targetSlug })
     return
   }
 
-  state.mounting = true
+  state.mountingSlug = targetSlug ?? selectedSlug
   queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
-    state.mounting = false
+    state.mountingSlug = undefined
     // Drain past any queued items that went stale while this mount was in flight
     while (state.pendingQueue.length > 0) {
       const next = state.pendingQueue.shift()!
