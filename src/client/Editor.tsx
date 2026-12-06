@@ -27,8 +27,8 @@ interface EditorProps {
 }
 
 // Content includes frontmatter; editor edits body only, re-attaching it on save
-// Trailing blank lines after the closing delimiter belong to the editable body, not frontmatter
-const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n?/
+// Consumes the delimiter's own newline plus one conventional blank-line separator, no more
+const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n\n?/
 
 export function splitFrontmatter(source: string): { frontmatter: string; body: string } {
   const match = source.match(FRONTMATTER_PATTERN)
