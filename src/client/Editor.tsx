@@ -27,14 +27,16 @@ interface EditorProps {
 }
 
 // Content includes frontmatter; editor edits body only, re-attaching it on save
-// Consumes the delimiter's own newline plus one conventional blank-line separator, no more
-const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n\n?/
+// Consumes up to two trailing newlines after the delimiter, never requiring either one
+const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n?\n?/
 
 export function splitFrontmatter(source: string): { frontmatter: string; body: string } {
   const match = source.match(FRONTMATTER_PATTERN)
-  return match
-    ? { frontmatter: match[0], body: source.slice(match[0].length) }
-    : { frontmatter: '', body: source }
+  if (!match) return { frontmatter: '', body: source }
+
+  // Guards against a hand-edited delimiter with no newline, so typed content never glues onto it
+  const frontmatter = match[0].endsWith('\n') ? match[0] : `${match[0]}\n`
+  return { frontmatter, body: source.slice(match[0].length) }
 }
 
 // Cached on hot.data: survives Editor's HMR remounts

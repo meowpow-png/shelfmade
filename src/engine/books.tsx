@@ -175,8 +175,14 @@ export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise
   }
 }
 
-// Consumes the delimiter's own newline plus one conventional blank-line separator, no more
-const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---(\n\n?)/
+// Consumes up to two trailing newlines after the delimiter, never requiring either one
+const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---(\n?\n?)/
+
+// Guards against a hand-edited delimiter with no newline, so the body never glues onto it
+function reattachBody(nextInner: string, match: RegExpMatchArray, source: string): string {
+  const separator = match[2] || '\n'
+  return `---\n${nextInner}\n---${separator}${source.slice(match[0].length)}`
+}
 
 // Edits the order line as text, to avoid needing a YAML serializer
 export function withOrder(source: string, order: number): string {
@@ -188,7 +194,7 @@ export function withOrder(source: string, order: number): string {
     ? inner.replace(/^order:.*$/m, `order: ${order}`)
     : `${inner}\norder: ${order}`
 
-  return `---\n${nextInner}\n---${match[2]}${source.slice(match[0].length)}`
+  return reattachBody(nextInner, match, source)
 }
 
 // Picks the quote style needing fewer escapes, matching Prettier's own YAML choice for .mdx files
@@ -207,7 +213,7 @@ export function withTitle(source: string, title: string): string {
     ? inner.replace(/^title:.*$/m, `title: ${value}`)
     : `${inner}\ntitle: ${value}`
 
-  return `---\n${nextInner}\n---${match[2]}${source.slice(match[0].length)}`
+  return reattachBody(nextInner, match, source)
 }
 
 async function readChapters(
