@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, flushPendingSave, type EditorChapter } from '@/client/Editor'
+import { Editor, flushPendingSave, splitFrontmatter, type EditorChapter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
@@ -75,26 +75,39 @@ if (editorContainer) {
 const chaptersHot = import.meta.hot
 if (!chaptersHot?.data.chaptersWired) {
   if (chaptersHot) chaptersHot.data.chaptersWired = true
-  // Tracked only to notice a slug vanishing on delete; new slugs are detected by cache absence instead
-  let knownSlugs = new Set(
+  // Tracks each slug's last-seen body so an on-disk edit to an already-cached chapter is noticed.
+  // Frontmatter (e.g. a rename) is excluded since it never reaches the rendered preview.
+  let knownBodyBySlug = new Map(
     getChaptersStore()
       .getSnapshot()
-      .map((chapter) => chapter.slug),
+      .map((chapter) => [chapter.slug, splitFrontmatter(chapter.content).body]),
   )
   getChaptersStore().subscribe(() => {
     const cache = getPaginationCache()
     const nextChapters = getChaptersStore().getSnapshot()
-    const nextSlugs = new Set(nextChapters.map((chapter) => chapter.slug))
+    const nextBodyBySlug = new Map(
+      nextChapters.map((chapter) => [chapter.slug, splitFrontmatter(chapter.content).body]),
+    )
 
     nextChapters.forEach((chapter) => {
-      if (!cache.has(chapter.slug)) backgroundPaginateNewChapter(chapter.slug)
+      const previousBody = knownBodyBySlug.get(chapter.slug)
+      const nextBody = nextBodyBySlug.get(chapter.slug)
+      if (!cache.has(chapter.slug)) {
+        backgroundPaginateNewChapter(chapter.slug)
+      } else if (previousBody !== undefined && previousBody !== nextBody) {
+        // Selected chapter's own edit already repaginates via repaginate(); only catch up the rest
+        if (chapter.slug !== getSelectedChapterStore().getSnapshot()) {
+          cache.delete(chapter.slug)
+          backgroundPaginateNewChapter(chapter.slug)
+        }
+      }
     })
 
     // Mirrors discardEditorView(slug): a deleted chapter's own cache entry can't be served stale
-    knownSlugs.forEach((slug) => {
-      if (!nextSlugs.has(slug)) cache.delete(slug)
+    knownBodyBySlug.forEach((_body, slug) => {
+      if (!nextBodyBySlug.has(slug)) cache.delete(slug)
     })
-    knownSlugs = nextSlugs
+    knownBodyBySlug = nextBodyBySlug
 
     // Covers create/delete/reorder/rename in one place, cheap even when nothing actually shifted
     propagateAllOffsets()

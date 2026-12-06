@@ -29,7 +29,7 @@ interface EditorProps {
 // Content includes frontmatter; editor edits body only, re-attaching it on save
 const FRONTMATTER_PATTERN = /^---\n[\s\S]*?\n---\n*/
 
-function splitFrontmatter(source: string): { frontmatter: string; body: string } {
+export function splitFrontmatter(source: string): { frontmatter: string; body: string } {
   const match = source.match(FRONTMATTER_PATTERN)
   return match
     ? { frontmatter: match[0], body: source.slice(match[0].length) }
