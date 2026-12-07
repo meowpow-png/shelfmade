@@ -7,6 +7,7 @@ const bookIntegrationTests = [
   /tests\/books\/book-chapter-delete\.spec\.ts/,
   /tests\/books\/book-chapter-rename\.spec\.ts/,
   /tests\/books\/book-chapter-preview\.spec\.ts/,
+  /tests\/books\/book-component-css-dev\.spec\.ts/,
   /tests\/books\/book-create\.spec\.ts/,
   /tests\/books\/book-delete\.spec\.ts/,
   /tests\/books\/book-empty-state\.spec\.ts/,

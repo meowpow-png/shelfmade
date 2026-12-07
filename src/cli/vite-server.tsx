@@ -105,18 +105,28 @@ function shelfmadeBookStylesheets(root: string): Plugin {
     name: 'shelfmade-book-stylesheets',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        const match =
-          request.method === 'GET' ? /^\/books\/([^/]+)\/(.+\.css)$/.exec(request.url ?? '') : null
-        const [, slug, assetPath] = match ?? []
-
-        if (slug === undefined || assetPath === undefined) {
+        if (request.method !== 'GET') {
           next()
           return
         }
 
-        serveBookAsset(server, root, slug, assetPath, response, next).catch((error: unknown) =>
-          next(error instanceof Error ? error : new Error(String(error))),
-        )
+        const bookMatch = /^\/books\/([^/]+)\/(.+\.css)$/.exec(request.url ?? '')
+        if (bookMatch) {
+          const [, slug, assetPath] = bookMatch
+          serveBookAsset(server, root, slug!, assetPath!, response, next).catch((error: unknown) =>
+            next(error instanceof Error ? error : new Error(String(error))),
+          )
+          return
+        }
+
+        // Same JS-wrapping problem, for component CSS served via Vite's own /@fs/ passthrough
+        const fsMatch = /^\/@fs\/(.+\.css)$/.exec(request.url ?? '')
+        if (fsMatch) {
+          serveFile(`/${fsMatch[1]}`, response, next)
+          return
+        }
+
+        next()
       })
     },
   }
@@ -972,6 +982,16 @@ async function serveBookPage(server: ViteDevServer, root: string, slug: string, 
   return server.transformIndexHtml(url, html)
 }
 
+// Component styles load first so a book's own CSS can override them, matching render.tsx's build output
+function resolveStylesheets(slug: string, dir: string, componentCss: string[]): string[] {
+  const bookCss = readdirSync(dir)
+    .filter((file) => file.endsWith('.css'))
+    .sort()
+    .map((file) => `books/${slug}/${file}`)
+
+  return [...componentCss.map((path) => `/@fs${path}`), ...bookCss]
+}
+
 // Empty body - the client always fills it via repaginate()/servePreviewBody, never auto-pagination's output
 async function servePreviewFrame(server: ViteDevServer, root: string, slug: string) {
   const books = await resolveBooksViaVite(server, root)
@@ -979,11 +999,8 @@ async function servePreviewFrame(server: ViteDevServer, root: string, slug: stri
 
   if (!book) return null
 
-  const { documentTitle, lang, pageSize, dir } = book
-  const stylesheets = readdirSync(dir)
-    .filter((file) => file.endsWith('.css'))
-    .sort()
-    .map((file) => `books/${slug}/${file}`)
+  const { documentTitle, lang, pageSize, dir, componentCss } = book
+  const stylesheets = resolveStylesheets(slug, dir, componentCss)
 
   return renderDocument(
     { title: documentTitle, lang, pageSize, stylesheets, autoPaginate: false },
@@ -1020,11 +1037,8 @@ async function serveDisplayFrame(server: ViteDevServer, root: string, slug: stri
 
   if (!book) return null
 
-  const { documentTitle, lang, pageSize, dir } = book
-  const stylesheets = readdirSync(dir)
-    .filter((file) => file.endsWith('.css'))
-    .sort()
-    .map((file) => `books/${slug}/${file}`)
+  const { documentTitle, lang, pageSize, dir, componentCss } = book
+  const stylesheets = resolveStylesheets(slug, dir, componentCss)
 
   return renderDocument(
     {

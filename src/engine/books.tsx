@@ -60,15 +60,12 @@ export async function resolveBooksViaVite(
   root: string,
   chapterOverride?: ChapterOverride,
 ): Promise<Book[]> {
-  const config = await loadConfigViaVite(server, root)
+  const { config, css } = await loadConfigViaVite(server, root)
   return resolveBooks(config, root, {
     backfillOrder: true,
     backfillBookData: true,
-    // Vite serves component CSS directly, so there's nothing to collect here
-    loadBookConfig: async (dir) => {
-      const config = await loadBookConfigViaVite(server, dir)
-      return config && { config, css: [] }
-    },
+    loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
+    rootCss: css,
     chapterOverride,
   })
 }
