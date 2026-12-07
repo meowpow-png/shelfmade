@@ -46,8 +46,9 @@ test('a colocated component CSS import is linked once, via the book-directory pa
     await request.get(`${bookStylesheetServer.baseURL}/field-notes-preview-frame`)
   ).text()
 
-  // Already served as book-dir CSS, so it must not also appear as a /@fs/ component link
-  expect(previewHtml.match(COMPONENT_CSS_LINK)).toBeNull()
+  // pull-quote.css must stay book-dir-only; insight.css is still /@fs/, shared from outside the book dir.
+  const componentLinks = previewHtml.match(new RegExp(COMPONENT_CSS_LINK, 'g')) ?? []
+  expect(componentLinks.some((link) => link.includes('pull-quote.css'))).toBe(false)
 
   const occurrences = previewHtml.split('pull-quote.css').length - 1
   expect(occurrences).toBe(1)
