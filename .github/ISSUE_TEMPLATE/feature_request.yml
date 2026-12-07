@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new feature or improvement
+type: Feature
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem or limitation are you facing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed solution
+      description: If you have a solution in mind, describe how it could work.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Examples, alternatives, screenshots, or related links.
+    validations:
+      required: false
