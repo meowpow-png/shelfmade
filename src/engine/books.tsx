@@ -13,20 +13,20 @@ import { type ViteDevServer } from 'vite'
 
 import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
-import { type Book } from '@/engine/render'
+import { mergeComponentCss, type Book } from '@/engine/render'
 import {
   loadBookConfig as loadBookConfigEsbuild,
   loadBookConfigViaVite,
   loadConfigViaVite,
-  type BookConfig,
   type Chapter,
   type Components,
   type LayoutProps,
+  type LoadedBookConfig,
   type PageFormat,
   type ShelfmadeConfig,
 } from '@/config'
 
-export type BookConfigLoader = (dir: string) => Promise<BookConfig | undefined>
+export type BookConfigLoader = (dir: string) => Promise<LoadedBookConfig | undefined>
 
 // Substitutes one chapter's compiled content with content that hasn't been written to disk yet
 export interface ChapterOverride {
@@ -64,7 +64,11 @@ export async function resolveBooksViaVite(
   return resolveBooks(config, root, {
     backfillOrder: true,
     backfillBookData: true,
-    loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
+    // Vite serves component CSS directly, so there's nothing to collect here
+    loadBookConfig: async (dir) => {
+      const config = await loadBookConfigViaVite(server, dir)
+      return config && { config, css: [] }
+    },
     chapterOverride,
   })
 }
@@ -77,11 +81,14 @@ export async function resolveBooks(
     backfillOrder = false,
     backfillBookData = false,
     loadBookConfig = (dir) => loadBookConfigEsbuild(root, dir),
+    rootCss = [],
     chapterOverride,
   }: {
     backfillOrder?: boolean
     backfillBookData?: boolean
     loadBookConfig?: BookConfigLoader
+    // CSS imported by the root config's shared components, applied to every book
+    rootCss?: string[]
     chapterOverride?: ChapterOverride
   } = {},
 ): Promise<Book[]> {
@@ -96,7 +103,7 @@ export async function resolveBooks(
       const contentDir = join(dir, 'content')
       const bookData = readBookData(dir)
       const bookConfig = await loadBookConfig(dir)
-      const components = { ...config.components, ...bookConfig?.components }
+      const components = { ...config.components, ...bookConfig?.config.components }
       const chapters = await readChapters(
         contentDir,
         components,
@@ -109,7 +116,7 @@ export async function resolveBooks(
       if (backfillBookData && bookData.title === undefined) {
         writeBookData(dir, { ...bookData, title })
       }
-      const Layout = bookConfig?.App ?? DefaultLayout
+      const Layout = bookConfig?.config.App ?? DefaultLayout
 
       return {
         slug,
@@ -127,6 +134,7 @@ export async function resolveBooks(
           order: typeof frontmatter.order === 'number' ? frontmatter.order : undefined,
         })),
         App: () => <Layout title={title} chapters={chapters} />,
+        componentCss: mergeComponentCss(rootCss, bookConfig?.css ?? []),
       }
     }),
   )
