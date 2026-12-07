@@ -211,6 +211,18 @@ export function App({ title, chapters }: LayoutProps) {
 
 Without `App`, each chapter is rendered in a `<section class="chapter">`.
 
+If a book's Layout includes a full-bleed cover page, give it a named page instead of `@page :first`. Live preview paginates one chapter at a time, so `:first` matches every chapter's own first page too, stripping its margin along with the cover's:
+
+```css
+.cover {
+  page: cover;
+}
+
+@page cover {
+  margin: 0;
+}
+```
+
 ### Code
 
 Shelfmade compiles `shelfmade.config.ts`, every book's `book.config.ts`, and every component they import itself, so a book project has no build step. Book projects don't install React: every `react` import uses Shelfmade's own copy. Install `@types/react` as a dev dependency for editor type checking. Any other package a component imports must be installed in the book project.
