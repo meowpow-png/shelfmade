@@ -82,6 +82,50 @@ function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: string) {
   })
 }
 
+// Collapses a burst of fs events from one save into one notification per book
+const BOOK_STYLESHEET_RELOAD_DEBOUNCE_MS = 100
+
+// Book CSS bypasses Vite's module graph; covers both a book's own dir and its component CSS
+async function installBookStylesheetReload(server: ViteDevServer, root: string) {
+  const booksDir = resolve(root, 'books')
+  server.watcher.add(booksDir)
+
+  // A componentCss path can be shared (e.g. root-level css), so it may notify more than one slug
+  const slugsByComponentCssPath = new Map<string, Set<string>>()
+  for (const book of await resolveBooksViaVite(server, root)) {
+    for (const cssPath of book.componentCss) {
+      const resolved = resolve(cssPath)
+      server.watcher.add(resolved)
+      const slugs = slugsByComponentCssPath.get(resolved) ?? new Set<string>()
+      slugs.add(book.slug)
+      slugsByComponentCssPath.set(resolved, slugs)
+    }
+  }
+
+  const pending = new Map<string, NodeJS.Timeout>()
+  const notify = (slug: string) => {
+    clearTimeout(pending.get(slug))
+    pending.set(
+      slug,
+      setTimeout(() => {
+        pending.delete(slug)
+        server.ws.send({ type: 'custom', event: 'shelfmade:book-css-changed', data: { slug } })
+      }, BOOK_STYLESHEET_RELOAD_DEBOUNCE_MS),
+    )
+  }
+
+  server.watcher.on('all', (_event, path) => {
+    const resolved = resolve(path)
+    if (resolved.startsWith(booksDir) && extname(resolved) === '.css') {
+      const slug = resolved.slice(booksDir.length + 1).split(/[/\\]/)[0]
+      if (slug) notify(slug)
+      return
+    }
+
+    slugsByComponentCssPath.get(resolved)?.forEach(notify)
+  })
+}
+
 // Served as-is, bypassing Vite's transform pipeline
 const MIME_TYPES: Record<string, string> = {
   '.css': 'text/css',
@@ -167,6 +211,7 @@ export async function startViteServer(
 
   installUnlinkSuppression(server)
   installRuntimeAssetReload(server, runtimeDir)
+  await installBookStylesheetReload(server, root)
 
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {

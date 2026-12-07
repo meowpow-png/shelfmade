@@ -114,6 +114,18 @@ if (!chaptersHot?.data.chaptersWired) {
   })
 }
 
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const bookCssChangedHot = import.meta.hot
+if (bookCssChangedHot && !bookCssChangedHot.data.bookCssChangedWired) {
+  bookCssChangedHot.data.bookCssChangedWired = true
+  bookCssChangedHot.on('shelfmade:book-css-changed', (payload: { slug: string }) => {
+    if (payload.slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
+    queueComputeWork(() => resetComputeFrame(container))
+      .then(() => requestMount(container, undefined, getPreviewBridge().reserveSequence()))
+      .catch((error: unknown) => console.error('Failed to reload book stylesheets:', error))
+  })
+}
+
 const booksCrumb = document.querySelector<HTMLAnchorElement>('a.topbar-crumb')
 
 if (booksCrumb) {
@@ -343,6 +355,24 @@ function ensureStylesheets(computeDoc: Document, newPreviewer: Previewer): unkno
   }
   stylesheets ??= newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
   return stylesheets
+}
+
+// Forces the next getComputeFrame() to re-navigate, so even @import-pulled CSS comes in fresh
+async function resetComputeFrame(container: HTMLElement) {
+  const hot = import.meta.hot
+  const oldFrame = await getComputeFrame(container)
+  oldFrame.remove()
+
+  if (hot) {
+    hot.data.computeFramePromise = undefined
+    hot.data.stylesheets = undefined
+    hot.data.previewer = undefined
+  } else {
+    computeFramePromise = undefined
+    stylesheets = undefined
+    previewer = undefined
+  }
+  getPaginationCache().clear()
 }
 
 // Styles swap in before pages do, so no style tag ever lands while a page is visible
