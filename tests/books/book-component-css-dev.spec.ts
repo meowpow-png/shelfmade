@@ -38,18 +38,23 @@ test('the component CSS link serves raw CSS, not a JS-wrapped module', async ({
   expect(await response.text()).toContain('.insight')
 })
 
-test('a colocated component CSS link also serves raw CSS', async ({
+test('a colocated component CSS import is linked once, via the book-directory path', async ({
   bookStylesheetServer,
   request,
 }) => {
   const previewHtml = await (
     await request.get(`${bookStylesheetServer.baseURL}/field-notes-preview-frame`)
   ).text()
-  const link = previewHtml.match(COMPONENT_CSS_LINK)?.[0]
-  expect(link).toBeTruthy()
 
-  const response = await request.get(`${bookStylesheetServer.baseURL}${link}`)
+  // Already served as book-dir CSS, so it must not also appear as a /@fs/ component link
+  expect(previewHtml.match(COMPONENT_CSS_LINK)).toBeNull()
 
+  const occurrences = previewHtml.split('pull-quote.css').length - 1
+  expect(occurrences).toBe(1)
+
+  const response = await request.get(
+    `${bookStylesheetServer.baseURL}/books/field-notes/pull-quote.css`,
+  )
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toContain('text/css')
 })

@@ -7,7 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import { type ViteDevServer } from 'vite'
 
@@ -131,7 +131,10 @@ export async function resolveBooks(
           order: typeof frontmatter.order === 'number' ? frontmatter.order : undefined,
         })),
         App: () => <Layout title={title} chapters={chapters} />,
-        componentCss: mergeComponentCss(rootCss, bookConfig?.css ?? []),
+        // A colocated file is already picked up by the book-directory CSS scan
+        componentCss: mergeComponentCss(rootCss, bookConfig?.css ?? []).filter(
+          (path) => dirname(resolve(path)) !== resolve(dir),
+        ),
       }
     }),
   )
