@@ -202,14 +202,16 @@ import { type LayoutProps } from 'shelfmade'
 
 export function App({ title, chapters }: LayoutProps) {
   return chapters.map(({ slug, frontmatter, Body }) => (
-    <section key={slug} className="chapter" data-chapter={String(frontmatter.chapter)}>
+    <section key={slug} className="chapter" data-chapter-slug={slug} data-chapter={String(frontmatter.chapter)}>
       <Body />
     </section>
   ))
 }
 ```
 
-Without `App`, each chapter is rendered in a `<section class="chapter">`.
+Each chapter's section needs `data-chapter-slug={slug}`, as shown above. Live preview uses it to find and paginate only the chapter you're editing; without it, a custom `App` falls back to repaginating the whole book on every keystroke.
+
+Without `App`, each chapter is rendered in a `<section class="chapter">`, which already includes `data-chapter-slug`.
 
 If a book's Layout includes a full-bleed cover page, give it a named page instead of `@page :first`. Live preview paginates one chapter at a time, so `:first` matches every chapter's own first page too, stripping its margin along with the cover's:
 
