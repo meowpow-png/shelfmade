@@ -25,7 +25,7 @@ body {
 
 .books-header-title {
   margin: 0;
-  font-size: 44px;
+  font-size: var(--font-size-3xl);
   font-weight: 700;
 }
 
@@ -35,8 +35,7 @@ body {
   border-radius: 8px;
   background: var(--color-text-primary);
   color: var(--color-background);
-  font-family: var(--font-sans);
-  font-size: 18px;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   cursor: pointer;
 }
@@ -79,15 +78,25 @@ body {
 }
 
 .book-row-title {
-  margin: 0;
-  font-size: 24px;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  font-size: var(--font-size-xl);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
+.book-row-rename {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  appearance: none;
+  font-family: inherit;
+  outline: none;
+}
+
 .book-row-path {
   margin: 4px 0 0;
-  font-size: 18px;
+  font-size: var(--font-size-lg);
   color: var(--color-text-secondary);
 }
 
@@ -96,7 +105,7 @@ body {
   border-radius: 8px;
   background: var(--color-surface);
   color: var(--color-text-primary);
-  font-size: 18px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   text-decoration: none;
 }
@@ -140,7 +149,6 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
-  font-family: var(--font-sans);
 }
 
 .row-menu-item {
@@ -150,7 +158,7 @@ body {
   padding: 8px 10px;
   border-radius: 6px;
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   cursor: pointer;
   outline: none;
@@ -187,15 +195,73 @@ body {
 
 .empty-state-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .empty-state-description {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
+}
+
+.books-page:has(> .books-empty-state) {
+  position: relative;
+  min-height: 100vh;
+}
+
+.books-empty-state {
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  text-align: center;
+}
+
+.books-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 26px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.books-empty-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.books-empty-title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.books-empty-description {
+  margin: 10px 0 24px;
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+}
+
+.books-empty-add {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: var(--color-text-primary);
+  color: var(--color-background);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .new-book-overlay {
@@ -215,14 +281,13 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
-  font-family: var(--font-sans);
   transform: translate(-50%, -50%);
   outline: none;
 }
 
 .new-book-title {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-primary);
 }
@@ -235,8 +300,7 @@ body {
   border-radius: 6px;
   background: var(--color-background);
   color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   outline: none;
 }
 
@@ -256,8 +320,7 @@ body {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -308,21 +371,20 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
-  font-family: var(--font-sans);
   transform: translate(-50%, -50%);
   outline: none;
 }
 
 .book-delete-title {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .book-delete-description {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
@@ -335,8 +397,7 @@ body {
   border-radius: 6px;
   background: var(--color-background);
   color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   outline: none;
 }
 
@@ -356,8 +417,7 @@ body {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
   outline: none;

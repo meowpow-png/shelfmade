@@ -11,7 +11,7 @@ import { basename, join, resolve } from 'node:path'
 
 import { type ViteDevServer } from 'vite'
 
-import { readMdx } from '@/engine/mdx'
+import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
 import { type Book } from '@/engine/render'
 import {
@@ -28,6 +28,13 @@ import {
 
 export type BookConfigLoader = (dir: string) => Promise<BookConfig | undefined>
 
+// Substitutes one chapter's compiled content with content that hasn't been written to disk yet
+export interface ChapterOverride {
+  bookSlug: string
+  chapterSlug: string
+  content: string
+}
+
 const BOOK_DATA_FILE = 'book.json'
 
 interface BookData {
@@ -36,30 +43,47 @@ interface BookData {
   pageFormat?: PageFormat
 }
 
-function readBookData(dir: string): BookData {
+export function readBookData(dir: string): BookData {
   const path = join(dir, BOOK_DATA_FILE)
   if (!existsSync(path)) return {}
   return JSON.parse(readFileSync(path, 'utf-8')) as BookData
 }
 
+export function writeBookData(dir: string, data: BookData): void {
+  writeFileSync(join(dir, BOOK_DATA_FILE), `${JSON.stringify(data, null, 2)}\n`)
+}
+
 // Mirrors resolveBooks, but loads the config through Vite's SSR module graph
 // so component imports participate in Vite's live resolution and invalidation.
-export async function resolveBooksViaVite(server: ViteDevServer, root: string): Promise<Book[]> {
+export async function resolveBooksViaVite(
+  server: ViteDevServer,
+  root: string,
+  chapterOverride?: ChapterOverride,
+): Promise<Book[]> {
   const config = await loadConfigViaVite(server, root)
   return resolveBooks(config, root, {
     backfillOrder: true,
+    backfillBookData: true,
     loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
+    chapterOverride,
   })
 }
 
-// backfillOrder is dev-server only - a build must never write to source content
+// backfillOrder and backfillBookData are dev-server only - a build must never write to source content
 export async function resolveBooks(
   config: ShelfmadeConfig,
   root: string,
   {
     backfillOrder = false,
+    backfillBookData = false,
     loadBookConfig = (dir) => loadBookConfigEsbuild(root, dir),
-  }: { backfillOrder?: boolean; loadBookConfig?: BookConfigLoader } = {},
+    chapterOverride,
+  }: {
+    backfillOrder?: boolean
+    backfillBookData?: boolean
+    loadBookConfig?: BookConfigLoader
+    chapterOverride?: ChapterOverride
+  } = {},
 ): Promise<Book[]> {
   const booksDir = resolve(root, 'books')
   const slugs = existsSync(booksDir)
@@ -73,8 +97,18 @@ export async function resolveBooks(
       const bookData = readBookData(dir)
       const bookConfig = await loadBookConfig(dir)
       const components = { ...config.components, ...bookConfig?.components }
-      const chapters = await readChapters(contentDir, components, backfillOrder)
+      const chapters = await readChapters(
+        contentDir,
+        components,
+        backfillOrder,
+        chapterOverride?.bookSlug === slug
+          ? { chapterSlug: chapterOverride.chapterSlug, content: chapterOverride.content }
+          : undefined,
+      )
       const title = bookData.title ?? humanize(slug)
+      if (backfillBookData && bookData.title === undefined) {
+        writeBookData(dir, { ...bookData, title })
+      }
       const Layout = bookConfig?.App ?? DefaultLayout
 
       return {
@@ -141,7 +175,14 @@ export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise
   }
 }
 
-const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---\n*/
+// Consumes up to two trailing newlines after the delimiter, never requiring either one
+const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---(\n?\n?)/
+
+// Guards against a hand-edited delimiter with no newline, so the body never glues onto it
+function reattachBody(nextInner: string, match: RegExpMatchArray, source: string): string {
+  const separator = match[2] || '\n'
+  return `---\n${nextInner}\n---${separator}${source.slice(match[0].length)}`
+}
 
 // Edits the order line as text, to avoid needing a YAML serializer
 export function withOrder(source: string, order: number): string {
@@ -153,7 +194,7 @@ export function withOrder(source: string, order: number): string {
     ? inner.replace(/^order:.*$/m, `order: ${order}`)
     : `${inner}\norder: ${order}`
 
-  return `---\n${nextInner}\n---\n\n${source.slice(match[0].length)}`
+  return reattachBody(nextInner, match, source)
 }
 
 // Picks the quote style needing fewer escapes, matching Prettier's own YAML choice for .mdx files
@@ -172,26 +213,30 @@ export function withTitle(source: string, title: string): string {
     ? inner.replace(/^title:.*$/m, `title: ${value}`)
     : `${inner}\ntitle: ${value}`
 
-  return `---\n${nextInner}\n---\n\n${source.slice(match[0].length)}`
+  return reattachBody(nextInner, match, source)
 }
 
 async function readChapters(
   contentDir: string,
   components: Components,
   backfillOrder: boolean,
+  override?: { chapterSlug: string; content: string },
 ): Promise<Chapter[]> {
-  const chapters = readChaptersUnlocked(contentDir, components, false)
+  const chapters = readChaptersUnlocked(contentDir, components, false, override)
   if (!backfillOrder || chapters.every((chapter) => typeof chapter.frontmatter.order === 'number'))
     return chapters
 
   // Re-read after locking so concurrent backfills see the latest orders.
-  return withOrderLock(contentDir, () => readChaptersUnlocked(contentDir, components, true))
+  return withOrderLock(contentDir, () =>
+    readChaptersUnlocked(contentDir, components, true, override),
+  )
 }
 
 function readChaptersUnlocked(
   contentDir: string,
   components: Components,
   backfillOrder: boolean,
+  override?: { chapterSlug: string; content: string },
 ): Chapter[] {
   const parsed = readdirSync(contentDir)
     .filter((file) => file.endsWith('.mdx'))
@@ -199,32 +244,42 @@ function readChaptersUnlocked(
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .map((file) => {
       const path = join(contentDir, file)
-      const { default: Content, frontmatter, source } = readMdx(path)
+      // Renaming this on reorder would break
+      // the CM6 cache, save route, and disk path mid-edit
+      const slug = basename(file, '.mdx')
+      const isOverridden = override?.chapterSlug === slug
+      const {
+        default: Content,
+        frontmatter,
+        source,
+      } = isOverridden ? evaluateMdx(override.content, path) : readMdx(path)
       const chapterFrontmatter = (frontmatter ?? {}) as Chapter['frontmatter']
       return {
         path,
-        // Renaming this on reorder would break
-        // the CM6 cache, save route, and disk path mid-edit
-        slug: basename(file, '.mdx'),
+        slug,
         frontmatter: chapterFrontmatter,
         source,
         Content,
+        isOverridden,
       }
     })
+
+  pruneMdxCache(contentDir, new Set(parsed.map((chapter) => chapter.path)))
 
   const existingOrders = parsed
     .map((chapter) => chapter.frontmatter.order)
     .filter((order): order is number => typeof order === 'number')
   let nextOrder = existingOrders.length > 0 ? Math.max(...existingOrders) + 1 : 1
 
-  // Eager backfill: assigns and writes a missing order immediately
+  // Eager backfill: assigns and writes a missing order immediately, except for
+  // an overridden chapter, whose content was never on disk to begin with
   const chapters = backfillOrder
     ? parsed.map((chapter) => {
         if (typeof chapter.frontmatter.order === 'number') return chapter
 
         const order = nextOrder++
         const source = withOrder(chapter.source, order)
-        writeFileSync(chapter.path, source)
+        if (!chapter.isOverridden) writeFileSync(chapter.path, source)
         return { ...chapter, frontmatter: { ...chapter.frontmatter, order }, source }
       })
     : parsed
@@ -254,7 +309,7 @@ function readChaptersUnlocked(
 
 function DefaultLayout({ chapters }: LayoutProps) {
   return chapters.map(({ slug, Body }) => (
-    <section key={slug} className="chapter">
+    <section key={slug} className="chapter" data-chapter-slug={slug}>
       <Body />
     </section>
   ))

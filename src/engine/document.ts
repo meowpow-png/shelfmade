@@ -84,7 +84,7 @@ export function renderIndex(body: string) {
     <link rel="stylesheet" href="shelfmade/index.css" />
   </head>
   <body>
-    ${renderTopbar('Books')}
+    ${renderTopbar([{ label: 'Books' }])}
     ${body}
   </body>
 </html>
@@ -97,10 +97,18 @@ function renderPageSize({ width, height }: PageSize) {
   return `:root { --page-width: ${width}; --page-height: ${height}; } @page { size: ${width} ${height}; }`
 }
 
-export function renderTopbar(label: string) {
+export function renderTopbar(crumbs: { label: string; href?: string }[]) {
+  const trail = crumbs
+    .map(({ label, href }) =>
+      href
+        ? `<a class="topbar-crumb" href="${href}">${label}</a>`
+        : `<span class="topbar-crumb">${label}</span>`,
+    )
+    .join('<span class="topbar-crumb-separator">›</span>')
+
   return `<div class="topbar">
       <p class="topbar-wordmark">Shelfmade</p>
       <div class="topbar-divider"></div>
-      <span class="topbar-label">${label}</span>
+      <div class="topbar-crumbs">${trail}</div>
     </div>`
 }

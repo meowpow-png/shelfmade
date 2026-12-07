@@ -1,0 +1,84 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { type ViteDevServer } from 'vite'
+
+import { expect, test } from './test'
+
+function runtimeProbeDir(sandbox: { root: string }): string {
+  const dir = join(sandbox.root, '__runtime_probe__')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+// Forwards sends through, so anything that depends on the message reaching the client still works
+function spyOnSend(server: ViteDevServer) {
+  const sent: unknown[] = []
+  const original = server.ws.send.bind(server.ws)
+  server.ws.send = ((...args: Parameters<typeof original>) => {
+    sent.push(args[0])
+    return original(...args)
+  }) as typeof original
+
+  return { restore: () => (server.ws.send = original), sent }
+}
+
+function countFullReloads(sent: unknown[]): number {
+  return sent.filter((message) => (message as { type?: string }).type === 'full-reload').length
+}
+
+test.use({
+  editorServerOptions: { portBase: 9199, runtimeDir: runtimeProbeDir },
+})
+
+test('opens the book with an isolated runtime directory', async ({ openBook, page }) => {
+  await openBook('field-notes')
+
+  await expect(page.locator('#book-root')).toBeVisible()
+})
+
+test('a runtime asset change reloads the page', async ({ openBook, page, sandbox }) => {
+  await openBook('field-notes')
+
+  const reloaded = page.waitForEvent('load')
+  writeFileSync(join(runtimeProbeDir(sandbox), 'probe.css'), '/* probe */')
+
+  await reloaded
+})
+
+test('a burst of changes only reloads once', async ({ editorServer, sandbox }) => {
+  // The browser can only ever show one reload regardless of how many fire, so spy on send instead
+  const { restore, sent } = spyOnSend(editorServer.server)
+
+  try {
+    // Emitted directly; real fs writes are too timing-dependent to reliably land in one debounce window
+    const probePath = join(runtimeProbeDir(sandbox), 'burst.css')
+    for (let i = 0; i < 4; i++) {
+      editorServer.server.watcher.emit('all', 'change', probePath)
+    }
+
+    await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+  } finally {
+    restore()
+  }
+
+  expect(countFullReloads(sent)).toBe(1)
+})
+
+test('a change outside the runtime directory does not trigger a full reload', async ({
+  editorServer,
+  sandbox,
+}) => {
+  // A real chapter edit never reaches this path; the conflict banner uses a separate mechanism
+  const { restore, sent } = spyOnSend(editorServer.server)
+
+  try {
+    const chapterPath = join(sandbox.root, 'books', 'field-notes', 'content', 'chapter-1.mdx')
+    editorServer.server.watcher.emit('all', 'change', chapterPath)
+
+    await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+  } finally {
+    restore()
+  }
+
+  expect(countFullReloads(sent)).toBe(0)
+})

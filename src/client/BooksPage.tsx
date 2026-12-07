@@ -18,9 +18,11 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
   const [books, setBooks] = useState(initialBooks)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [renamingSlug, setRenamingSlug] = useState<string>()
   const [deleteCandidateSlug, setDeleteCandidateSlug] = useState<string>()
 
   const deleteCandidate = books.find((book) => book.slug === deleteCandidateSlug)
+  const menuDisabled = creating || renamingSlug !== undefined
 
   function createBook(title: string) {
     setCreating(true)
@@ -32,6 +34,39 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
       .catch((error: unknown) => {
         console.error('Failed to create book:', error)
         setCreating(false)
+      })
+  }
+
+  function cancelRename() {
+    setRenamingSlug(undefined)
+  }
+
+  // Empty title: skip the write, keeping whatever title was already on disk
+  function commitRename(slug: string, title: string) {
+    setRenamingSlug(undefined)
+    const trimmed = title.trim()
+    if (trimmed === '') return
+
+    const previousTitle = books.find((book) => book.slug === slug)?.title
+
+    // Optimistic: avoids a flash of the old title while the request is in flight
+    setBooks((current) =>
+      current.map((book) => (book.slug === slug ? { ...book, title: trimmed } : book)),
+    )
+
+    fetch(`/books/${slug}/title`, { method: 'PUT', body: trimmed })
+      .then((response) => response.json() as Promise<BookSummary>)
+      .then(({ title: nextTitle }) =>
+        setBooks((current) =>
+          current.map((book) => (book.slug === slug ? { ...book, title: nextTitle } : book)),
+        ),
+      )
+      .catch((error: unknown) => {
+        console.error(`Failed to rename book "${slug}":`, error)
+        if (previousTitle === undefined) return
+        setBooks((current) =>
+          current.map((book) => (book.slug === slug ? { ...book, title: previousTitle } : book)),
+        )
       })
   }
 
@@ -48,16 +83,24 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
 
   return (
     <div className="books-page">
-      <div className="books-header">
-        <h1 className="books-header-title">Your books</h1>
-        <button type="button" className="new-book-button" onClick={() => setDialogOpen(true)}>
-          + New book
-        </button>
-      </div>
+      {books.length > 0 && (
+        <div className="books-header">
+          <h1 className="books-header-title">Your books</h1>
+          <button type="button" className="new-book-button" onClick={() => setDialogOpen(true)}>
+            + New book
+          </button>
+        </div>
+      )}
       {books.length === 0 ? (
-        <div className="empty-state">
-          <p className="empty-state-title">No books yet</p>
-          <p className="empty-state-description">Create your first book to see it listed here.</p>
+        <div className="books-empty-state">
+          <BookOpenIcon className="books-empty-icon" />
+          <p className="books-empty-title">Every book starts somewhere</p>
+          <p className="books-empty-description">
+            Create your first book to start writing and designing.
+          </p>
+          <button type="button" className="books-empty-add" onClick={() => setDialogOpen(true)}>
+            + New book
+          </button>
         </div>
       ) : (
         <ul className="book-list">
@@ -65,13 +108,36 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
             <li key={slug} className="book-row">
               <BookOpenIcon className="book-row-icon" />
               <div className="book-row-info">
-                <p className="book-row-title">{title}</p>
+                {slug === renamingSlug ? (
+                  <input
+                    type="text"
+                    className="book-row-title book-row-rename"
+                    defaultValue={title}
+                    autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.currentTarget.blur()
+                      } else if (event.key === 'Escape') {
+                        cancelRename()
+                      }
+                    }}
+                    onBlur={(event) => commitRename(slug, event.target.value)}
+                  />
+                ) : (
+                  <p className="book-row-title">{title}</p>
+                )}
                 <p className="book-row-path">/books/{slug}</p>
               </div>
               <a className="book-row-open" href={`${slug}.html`}>
                 Open
               </a>
-              <BookRowMenu title={title} onDelete={() => setDeleteCandidateSlug(slug)} />
+              <BookRowMenu
+                title={title}
+                disabled={menuDisabled}
+                onRename={() => setRenamingSlug(slug)}
+                onDelete={() => setDeleteCandidateSlug(slug)}
+              />
             </li>
           ))}
         </ul>

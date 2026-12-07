@@ -72,7 +72,7 @@ just test
 `examples/sample-book/` is a book project structured like a real one, linked to this repository with a `file:` dependency. Preview it at `http://localhost:8080` with live reload:
 
 ```sh
-npm run example
+npm run dev
 ```
 
 Render it with the CLI only, without serving:

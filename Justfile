@@ -24,8 +24,18 @@ test:
     @just playwright npm test
 
 # Open example book in web editor, with live preview
-example:
-    @npm run example
+dev:
+    @npm run dev
+
+# Open example book in web editor, with debug logs enabled
+debug:
+    @DEBUG=shelfmade:* npm run dev
+
+# Generate and serve a synthetic book, for profiling repagination cost
+benchmark chapters="40" paragraphs="15" words="100":
+    @npm run build
+    @npm run bench:generate -- --chapters {{ chapters }} --paragraphs {{ paragraphs }} --words {{ words }}
+    @npm run bench:dev
 
 # Print example book project to PDF
 example-pdf:

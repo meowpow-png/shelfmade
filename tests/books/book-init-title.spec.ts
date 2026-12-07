@@ -7,7 +7,7 @@ import { init } from '../../src/cli/init'
 
 test('a quote in the project name round-trips through book.json as valid JSON', () => {
   const parent = mkdtempSync(join(tmpdir(), 'shelfmade-init-'))
-  const root = join(parent, 'Marin"s Book')
+  const root = join(parent, 'Test"s Book')
 
   try {
     init(root, false)
@@ -15,7 +15,7 @@ test('a quote in the project name round-trips through book.json as valid JSON', 
     const [slug] = readdirSync(join(root, 'books'))
     const bookJson = readFileSync(join(root, 'books', slug!, 'book.json'), 'utf-8')
 
-    expect(JSON.parse(bookJson)).toEqual({ title: 'Marin"s Book' })
+    expect(JSON.parse(bookJson)).toEqual({ title: 'Test"s Book' })
   } finally {
     rmSync(parent, { recursive: true, force: true })
   }

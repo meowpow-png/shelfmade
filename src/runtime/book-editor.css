@@ -10,6 +10,7 @@ body {
   align-items: stretch;
   height: 100vh;
   background: var(--color-text-primary);
+  font-family: var(--font-sans);
 }
 
 .editor-layout {
@@ -69,8 +70,7 @@ body {
   margin-bottom: 16px;
   background: var(--color-info-background);
   color: var(--color-info);
-  font-family: var(--font-sans);
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
 }
 
 .editor-conflict-banner-actions {
@@ -85,15 +85,13 @@ body {
   color: var(--color-info);
   border-radius: 4px;
   padding: 4px 10px;
-  font-family: var(--font-sans);
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
 .editor-chapter-title {
   color: var(--color-text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.8em;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -112,7 +110,6 @@ body {
   align-items: center;
   width: 100%;
   text-align: center;
-  font-size: 17px;
 }
 
 .editor-empty-icon {
@@ -134,14 +131,14 @@ body {
 
 .editor-empty-title {
   margin: 0;
-  font-size: 1.3em;
+  font-size: var(--font-size-xl);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .editor-empty-description {
   margin: 10px 0 24px;
-  font-size: 1em;
+  font-size: var(--font-size-md);
   color: var(--color-text-secondary);
 }
 
@@ -151,8 +148,7 @@ body {
   padding: 10px 20px;
   background: var(--color-text-primary);
   color: var(--color-background);
-  font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   cursor: pointer;
 }
@@ -229,17 +225,17 @@ body {
   height: 100%;
   box-sizing: border-box;
   flex-shrink: 0;
-  padding: 24px 20px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
   background: var(--color-background);
   border-right: 1px solid var(--color-divider);
-  font-family: var(--font-sans);
 }
 
 .chapter-nav-header {
   display: flex;
   align-items: center;
-  padding-bottom: 16px;
+  padding: 0 20px 16px;
   border-bottom: 1px solid var(--color-divider);
 }
 
@@ -258,7 +254,7 @@ body {
 
 .chapter-nav-title {
   flex: 1;
-  font-size: 17px;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--color-text-primary);
 }
@@ -273,8 +269,7 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-family: var(--font-sans);
-  font-size: 28px;
+  font-size: var(--font-size-2xl);
   line-height: 1;
   cursor: pointer;
   outline: none;
@@ -290,13 +285,53 @@ body {
   pointer-events: none;
 }
 
+.chapter-nav-list-wrap {
+  --chapter-nav-fade-size: 10px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 20px 0 0;
+}
+
 .chapter-nav-list {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   gap: 4px;
-  margin: 16px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 0 20px;
   list-style: none;
+}
+
+/* Right-inset matches .chapter-nav-list's padding, so the fade never covers the scrollbar */
+.chapter-nav-fade-top,
+.chapter-nav-fade-bottom {
+  position: absolute;
+  left: 0;
+  right: 20px;
+  height: var(--chapter-nav-fade-size);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chapter-nav-fade-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--color-background), transparent);
+}
+
+.chapter-nav-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--color-background), transparent);
+}
+
+.chapter-nav-fade-top.is-visible,
+.chapter-nav-fade-bottom.is-visible {
+  opacity: 1;
 }
 
 .chapter-nav-row {
@@ -311,8 +346,7 @@ body {
   border-radius: 8px;
   background: transparent;
   color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: var(--font-size-md);
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -320,7 +354,7 @@ body {
   transition: background-color 0.1s ease;
 }
 
-.chapter-nav-item:focus-visible {
+.chapter-nav-item:focus-visible:not(.chapter-nav-rename) {
   box-shadow: var(--focus-ring);
 }
 
@@ -341,9 +375,8 @@ body {
 }
 
 .chapter-nav-rename {
-  background: var(--color-surface);
+  appearance: none;
   outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .row-menu-trigger {
@@ -402,7 +435,6 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
-  font-family: var(--font-sans);
 }
 
 .row-menu-item {
@@ -412,7 +444,7 @@ body {
   padding: 8px 10px;
   border-radius: 6px;
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   cursor: pointer;
   outline: none;
@@ -457,7 +489,6 @@ body {
   border-radius: 8px;
   background: var(--color-background);
   box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
-  font-family: var(--font-sans);
   transform: translate(-50%, -50%);
 
   /* Holds focus on open instead of Cancel, so it must not show its own ring */
@@ -466,14 +497,14 @@ body {
 
 .chapter-delete-title {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
 .chapter-delete-description {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
@@ -489,8 +520,7 @@ body {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   cursor: pointer;
   outline: none;

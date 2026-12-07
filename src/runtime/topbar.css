@@ -5,13 +5,12 @@
   padding: 20px 32px;
   background: var(--color-background);
   border-bottom: 1px solid var(--color-divider);
-  font-family: var(--font-sans);
   line-height: normal;
 }
 
 .topbar-wordmark {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--font-size-wordmark);
   font-weight: 700;
 }
 
@@ -21,7 +20,23 @@
   background: var(--color-divider);
 }
 
-.topbar-label {
-  font-size: 18px;
+.topbar-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-crumb {
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.topbar-crumb:is(a):hover {
+  color: var(--color-text-primary);
+}
+
+.topbar-crumb-separator {
+  font-size: var(--font-size-md);
   color: var(--color-text-secondary);
 }

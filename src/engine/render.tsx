@@ -56,9 +56,6 @@ export function renderBooks(books: Book[], outDir: string) {
     <div className="books-page">
       <div className="books-header">
         <h1 className="books-header-title">Your books</h1>
-        <button type="button" className="new-book-button">
-          + New book
-        </button>
       </div>
       {books.length === 0 ? (
         <div className="empty-state">

@@ -20,7 +20,7 @@ Toggling each pagination rule handler off one at a time isolated the cause to th
 
 To catch the actual drop, the DOM mutation primitives were monkey-patched for the duration of one pagination pass, logging a stack trace on any mutation touching the affected text:
 
-```text
+```js
 Node.prototype.removeChild
 Element.prototype.remove
 CharacterData.prototype.remove

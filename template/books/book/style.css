@@ -16,10 +16,6 @@ h1 {
   hyphens: none;
 }
 
-.chapter {
-  break-before: page;
-}
-
 .note {
   margin: 12pt 0;
   padding: 9pt 12pt;

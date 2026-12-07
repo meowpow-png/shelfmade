@@ -13,12 +13,20 @@ import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, extname, join, resolve } from 'node:path'
 import mdx from '@mdx-js/rollup'
 import react from '@vitejs/plugin-react'
+import createDebug from 'debug'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 
-import { slugify } from '@/cli/init'
-import { resolveBooksViaVite, withOrder, withOrderLock, withTitle } from '@/engine/books'
+import {
+  readBookData,
+  resolveBooksViaVite,
+  withOrder,
+  withOrderLock,
+  withTitle,
+  writeBookData,
+  type ChapterOverride,
+} from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
 
@@ -26,10 +34,22 @@ import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
 const SRC_DIR = resolve(__dirname, '../../src')
 const PACKAGE_ROOT = resolve(__dirname, '../..')
 
-// Collapses a burst of module-invalidation events into one remount; not book-project configurable
+const debug = createDebug('shelfmade:preview-perf')
+
+// Collapses a burst of module-invalidation events
+// into one remount; only matters for external edits
 const PREVIEW_REMOUNT_DEBOUNCE_MS = 200
 
-// Swallows chokidar's own unlink once deleteChapter has already front-run it for that path
+// Batches keystrokes before saving to disk; not book-project configurable
+const EDITOR_SAVE_DEBOUNCE_MS = 200
+
+// Batches keystrokes before pushing to the preview; not book-project configurable
+// Floor is ~50ms: pushPreview responses aren't sequenced,
+// so lower risks resolving out of order
+const EDITOR_PREVIEW_DEBOUNCE_MS = 50
+
+// Swallows chokidar's own unlink once
+// deleteChapter has already front-run it for that path
 const suppressedUnlinks = new WeakMap<ViteDevServer, Set<string>>()
 
 function installUnlinkSuppression(server: ViteDevServer) {
@@ -40,6 +60,26 @@ function installUnlinkSuppression(server: ViteDevServer) {
     if (event === 'unlink' && suppressed.delete(args[0] as string)) return true
     return realEmit(event, ...args)
   }) as typeof server.watcher.emit
+}
+
+// Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
+const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
+
+// Outside Vite's module graph (shelfmade/:assetPath), so it never auto-reloads these
+// runtimeDir is overridden only in tests, to avoid watching the real dist/runtime
+function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: string) {
+  server.watcher.add(runtimeDir)
+
+  let pending: NodeJS.Timeout | undefined
+  server.watcher.on('all', (_event, path) => {
+    if (!resolve(path).startsWith(runtimeDir)) return
+
+    clearTimeout(pending)
+    pending = setTimeout(
+      () => server.ws.send({ type: 'full-reload' }),
+      RUNTIME_ASSET_RELOAD_DEBOUNCE_MS,
+    )
+  })
 }
 
 // Served as-is, bypassing Vite's transform pipeline
@@ -82,7 +122,11 @@ function shelfmadeBookStylesheets(root: string): Plugin {
   }
 }
 
-export async function startViteServer(root: string, port: number): Promise<ViteDevServer> {
+export async function startViteServer(
+  root: string,
+  port: number,
+  runtimeDir: string = RUNTIME_DIR,
+): Promise<ViteDevServer> {
   const server = await createServer({
     root,
     // No index.html/SPA entry yet; routes are added below
@@ -112,6 +156,7 @@ export async function startViteServer(root: string, port: number): Promise<ViteD
   })
 
   installUnlinkSuppression(server)
+  installRuntimeAssetReload(server, runtimeDir)
 
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {
@@ -309,6 +354,24 @@ export async function startViteServer(root: string, port: number): Promise<ViteD
     )
   })
 
+  // Renders live editor content, decoupled from saveChapter's success or failure
+  server.middlewares.use((request, response, next) => {
+    const match =
+      request.method === 'POST'
+        ? /^\/books\/([^/]+)\/chapters\/([^/]+)\/preview$/.exec(request.url ?? '')
+        : null
+    const [, slug, chapterSlug] = match ?? []
+
+    if (slug === undefined || chapterSlug === undefined) {
+      next()
+      return
+    }
+
+    previewChapter(server, root, slug, chapterSlug, request, response).catch((error: unknown) =>
+      next(error instanceof Error ? error : new Error(String(error))),
+    )
+  })
+
   server.middlewares.use((request, response, next) => {
     const match =
       request.method === 'DELETE'
@@ -382,6 +445,21 @@ export async function startViteServer(root: string, port: number): Promise<ViteD
     }
 
     createBook(root, request, response).catch((error: unknown) =>
+      next(error instanceof Error ? error : new Error(String(error))),
+    )
+  })
+
+  server.middlewares.use((request, response, next) => {
+    const match =
+      request.method === 'PUT' ? /^\/books\/([^/]+)\/title$/.exec(request.url ?? '') : null
+    const [, slug] = match ?? []
+
+    if (slug === undefined) {
+      next()
+      return
+    }
+
+    renameBook(server, root, slug, request, response).catch((error: unknown) =>
       next(error instanceof Error ? error : new Error(String(error))),
     )
   })
@@ -478,6 +556,28 @@ async function saveChapter(
   }
   response.statusCode = 204
   response.end()
+}
+
+async function previewChapter(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  chapterSlug: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const content = await readRequestBody(request)
+  const html = await servePreviewBody(server, root, slug, { bookSlug: slug, chapterSlug, content })
+
+  if (html === null) {
+    response.statusCode = 404
+    response.end('Not found')
+    return
+  }
+
+  response.setHeader('Content-Type', 'text/html')
+  response.setHeader('Cache-Control', 'no-store')
+  response.end(html)
 }
 
 // Closes the delete-during-write race: the file may vanish between the earlier existence check and this write
@@ -685,11 +785,48 @@ async function createBook(root: string, request: IncomingMessage, response: Serv
   const booksDir = resolve(root, 'books')
   mkdirSync(booksDir, { recursive: true })
 
-  const slug = createBookDir(booksDir, slugify(title))
+  // Opaque, not title-derived, so the slug stays valid if the title later changes
+  const slug = createBookDir(booksDir, `book-${nextBookIndex(booksDir)}`)
   mkdirSync(join(booksDir, slug, 'content'))
   writeFileSync(join(booksDir, slug, 'book.json'), `${JSON.stringify({ title }, null, 2)}\n`)
 
   response.statusCode = 201
+  response.setHeader('Content-Type', 'application/json')
+  response.end(JSON.stringify({ slug, title }))
+}
+
+async function renameBook(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const books = await resolveBooksViaVite(server, root)
+  const book = books.find((candidate) => candidate.slug === slug)
+
+  if (!book) {
+    response.statusCode = 404
+    response.end('Not found')
+    return
+  }
+
+  const title = (await readRequestBody(request)).trim()
+
+  if (title === '') {
+    response.statusCode = 400
+    response.end('Title is required')
+    return
+  }
+  if (title.length > MAX_TITLE_LENGTH) {
+    response.statusCode = 400
+    response.end(`Title must be ${MAX_TITLE_LENGTH} characters or fewer`)
+    return
+  }
+
+  writeBookData(book.dir, { ...readBookData(book.dir), title })
+
+  response.statusCode = 200
   response.setHeader('Content-Type', 'application/json')
   response.end(JSON.stringify({ slug, title }))
 }
@@ -732,6 +869,23 @@ export function createBookDir(booksDir: string, base: string): string {
     }
     slug = `${base}-${suffix++}`
   }
+}
+
+// Remembers indices used per books dir so a deleted book's slug is never reused mid-process
+const bookIndexHighWaterMarks = new Map<string, number>()
+
+function nextBookIndex(booksDir: string): number {
+  const indices = existsSync(booksDir)
+    ? readdirSync(booksDir)
+        .map((entry) => /^book-(\d+)$/.exec(entry)?.[1])
+        .filter((digits): digits is string => digits !== undefined)
+        .map(Number)
+    : []
+
+  const diskMax = indices.length > 0 ? Math.max(...indices) : 0
+  const next = Math.max(diskMax, bookIndexHighWaterMarks.get(booksDir) ?? 0) + 1
+  bookIndexHighWaterMarks.set(booksDir, next)
+  return next
 }
 
 // Remembers indices used per content dir so a deleted chapter's path is never reused mid-process
@@ -801,13 +955,16 @@ async function serveBookPage(server: ViteDevServer, root: string, slug: string, 
     __SHELFMADE_LANG__: book.lang,
     __SHELFMADE_TITLE__: book.documentTitle,
     __SHELFMADE_BOOK_ROOT__: body,
-    __SHELFMADE_TOPBAR__: renderTopbar('Visual Editor'),
+    __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books', href: '/' }, { label: 'Visual Editor' }]),
     // path is the save route's write target - server-side only, never sent to the browser
     __SHELFMADE_CHAPTERS_JSON__: JSON.stringify(
       book.chapters.map(({ slug, title, content }) => ({ slug, title, content })),
     ),
     __SHELFMADE_SLUG_JSON__: JSON.stringify(slug),
     __SHELFMADE_DEBOUNCE_MS__: String(PREVIEW_REMOUNT_DEBOUNCE_MS),
+    __SHELFMADE_EDITOR_SAVE_DEBOUNCE_MS__: String(EDITOR_SAVE_DEBOUNCE_MS),
+    __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__: String(EDITOR_PREVIEW_DEBOUNCE_MS),
+    __SHELFMADE_DEBUG_JSON__: JSON.stringify(process.env.DEBUG ?? ''),
     __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/book-page.tsx')}`,
   })
 
@@ -835,8 +992,16 @@ async function servePreviewFrame(server: ViteDevServer, root: string, slug: stri
 }
 
 // Same SSR as servePreviewFrame, minus the document shell
-async function servePreviewBody(server: ViteDevServer, root: string, slug: string) {
-  const books = await resolveBooksViaVite(server, root)
+async function servePreviewBody(
+  server: ViteDevServer,
+  root: string,
+  slug: string,
+  chapterOverride?: ChapterOverride,
+) {
+  // Times chapter read + MDX compile/cache cost alone
+  const resolveStart = performance.now()
+  const books = await resolveBooksViaVite(server, root, chapterOverride)
+  debug('resolve-books %dms', performance.now() - resolveStart)
   const book = books.find((candidate) => candidate.slug === slug)
 
   if (!book) return null
@@ -885,7 +1050,7 @@ async function serveIndexPage(server: ViteDevServer, root: string, url: string) 
   const template = readFileSync(resolve(SRC_DIR, 'client/index.html'), 'utf-8')
 
   const html = fillTemplate(template, {
-    __SHELFMADE_TOPBAR__: renderTopbar('Books'),
+    __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books' }]),
     __SHELFMADE_BOOKS_ROOT__: renderIndexBody(books),
     __SHELFMADE_BOOKS_JSON__: JSON.stringify(books),
     __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/index-page.tsx')}`,

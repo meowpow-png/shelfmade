@@ -10,16 +10,17 @@ interface BookDeleteDialogProps {
 
 export function BookDeleteDialog({ open, title, onOpenChange, onConfirm }: BookDeleteDialogProps) {
   const [typed, setTyped] = useState('')
+  const [wasOpen, setWasOpen] = useState(open)
   const matches = typed === title
 
+  // Each open targets a fresh book; a leftover typed value from a previous one must not carry over
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setTyped('')
+  }
+
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setTyped('')
-        onOpenChange(next)
-      }}
-    >
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="book-delete-overlay" />
         <Dialog.Content className="book-delete-content">

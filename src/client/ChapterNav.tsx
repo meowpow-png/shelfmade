@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { getChaptersStore } from '@/client/chapters-store'
 import { ChapterDeleteDialog } from '@/client/ChapterDeleteDialog'
@@ -18,12 +18,25 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
   const storedSlug = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const chaptersStore = getChaptersStore()
   const chapters = useSyncExternalStore(chaptersStore.subscribe, chaptersStore.getSnapshot)
+  const listRef = useRef<HTMLUListElement>(null)
+  const [fadeTop, setFadeTop] = useState(false)
+  const [fadeBottom, setFadeBottom] = useState(false)
   const [draggedSlug, setDraggedSlug] = useState<string>()
   const [creating, setCreating] = useState(false)
   const [renamingSlug, setRenamingSlug] = useState<string>()
   // Create-chapter's rename always selects the new chapter; menu-triggered rename must not
   const [renameSelects, setRenameSelects] = useState(true)
   const [deleteCandidateSlug, setDeleteCandidateSlug] = useState<string>()
+
+  function updateFade() {
+    const el = listRef.current
+    if (!el) return
+    setFadeTop(el.scrollTop > 0)
+    setFadeBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+  }
+
+  // Chapters can grow/shrink the list without firing a scroll event
+  useEffect(updateFade, [chapters])
 
   if (collapsed) return null
 
@@ -75,14 +88,35 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
     const trimmed = title.trim()
     if (trimmed === '') return
 
+    const previousTitle = chapters.find((chapter) => chapter.slug === chapterSlug)?.title
+
+    // Optimistic: avoids a flash of the old title while the request is in flight
     const sequence = chaptersStore.reserveSequence()
+    chaptersStore.set(
+      chapters.map((chapter) =>
+        chapter.slug === chapterSlug ? { ...chapter, title: trimmed } : chapter,
+      ),
+      sequence,
+    )
+
     fetch(`/books/${bookSlug}/chapters/${chapterSlug}/title`, {
       method: 'PUT',
       body: trimmed,
     })
       .then((response) => response.json() as Promise<EditorChapter[]>)
       .then((nextChapters) => chaptersStore.set(nextChapters, sequence))
-      .catch((error: unknown) => console.error(`Failed to rename chapter "${chapterSlug}":`, error))
+      .catch((error: unknown) => {
+        console.error(`Failed to rename chapter "${chapterSlug}":`, error)
+        if (previousTitle === undefined) return
+        chaptersStore.set(
+          chaptersStore
+            .getSnapshot()
+            .map((chapter) =>
+              chapter.slug === chapterSlug ? { ...chapter, title: previousTitle } : chapter,
+            ),
+          chaptersStore.reserveSequence(),
+        )
+      })
   }
 
   function confirmDelete(chapterSlug: string) {
@@ -120,64 +154,74 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
             +
           </button>
         </div>
-        <ul className="chapter-nav-list">
-          {chapters.map((chapter, index) => {
-            const menuDisabled = creating || renamingSlug !== undefined
+        <div className="chapter-nav-list-wrap">
+          <ul ref={listRef} className="chapter-nav-list" onScroll={updateFade}>
+            {chapters.map((chapter, index) => {
+              const menuDisabled = creating || renamingSlug !== undefined
 
-            return (
-              <li
-                key={chapter.slug}
-                draggable
-                className={`chapter-nav-row${chapter.slug === draggedSlug ? ' chapter-nav-dragging' : ''}`}
-                onDragStart={() => setDraggedSlug(chapter.slug)}
-                onDragEnd={() => setDraggedSlug(undefined)}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  if (draggedSlug && draggedSlug !== chapter.slug) moveChapter(draggedSlug, index)
-                }}
-              >
-                {chapter.slug === renamingSlug ? (
-                  <input
-                    type="text"
-                    className="chapter-nav-item chapter-nav-rename"
-                    defaultValue={chapter.title}
-                    autoFocus
-                    onFocus={(event) => event.currentTarget.select()}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.currentTarget.blur()
-                      } else if (event.key === 'Escape') {
-                        cancelRename(chapter.slug)
-                      }
-                    }}
-                    onBlur={(event) => commitRename(chapter.slug, event.target.value)}
-                  />
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="chapter-nav-item"
-                      aria-current={chapter.slug === selectedSlug}
-                      onClick={() => store.set(chapter.slug)}
-                    >
-                      {chapter.title}
-                    </button>
-                    <ChapterRowMenu
-                      title={chapter.title}
-                      disabled={menuDisabled}
-                      onRename={() => {
-                        setRenameSelects(false)
-                        setRenamingSlug(chapter.slug)
+              return (
+                <li
+                  key={chapter.slug}
+                  draggable
+                  className={`chapter-nav-row${chapter.slug === draggedSlug ? ' chapter-nav-dragging' : ''}`}
+                  onDragStart={() => setDraggedSlug(chapter.slug)}
+                  onDragEnd={() => setDraggedSlug(undefined)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    if (draggedSlug && draggedSlug !== chapter.slug) moveChapter(draggedSlug, index)
+                  }}
+                >
+                  {chapter.slug === renamingSlug ? (
+                    <input
+                      type="text"
+                      className="chapter-nav-item chapter-nav-rename"
+                      defaultValue={chapter.title}
+                      autoFocus
+                      onFocus={(event) => event.currentTarget.select()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.currentTarget.blur()
+                        } else if (event.key === 'Escape') {
+                          cancelRename(chapter.slug)
+                        }
                       }}
-                      onDelete={() => setDeleteCandidateSlug(chapter.slug)}
+                      onBlur={(event) => commitRename(chapter.slug, event.target.value)}
                     />
-                  </>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="chapter-nav-item"
+                        aria-current={chapter.slug === selectedSlug}
+                        onClick={() => store.set(chapter.slug)}
+                      >
+                        {chapter.title}
+                      </button>
+                      <ChapterRowMenu
+                        title={chapter.title}
+                        disabled={menuDisabled}
+                        onRename={() => {
+                          setRenameSelects(false)
+                          setRenamingSlug(chapter.slug)
+                        }}
+                        onDelete={() => setDeleteCandidateSlug(chapter.slug)}
+                      />
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <div
+            className={`chapter-nav-fade-top${fadeTop ? ' is-visible' : ''}`}
+            aria-hidden="true"
+          />
+          <div
+            className={`chapter-nav-fade-bottom${fadeBottom ? ' is-visible' : ''}`}
+            aria-hidden="true"
+          />
+        </div>
       </nav>
       <ChapterDeleteDialog
         open={deleteCandidate !== undefined}

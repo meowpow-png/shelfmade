@@ -36,6 +36,13 @@ interface BookCreateServerFixture {
 interface BooksPageServerFixture {
   baseURL: string
   delete: (slug: string) => Promise<APIResponse>
+  rename: (slug: string, title: string) => Promise<APIResponse>
+  sandbox: BookSandbox
+}
+
+interface BookPreviewServerFixture {
+  baseURL: string
+  preview: (bookSlug: string, chapterSlug: string, content: string) => Promise<APIResponse>
   sandbox: BookSandbox
 }
 
@@ -43,6 +50,7 @@ type OpenBooksPage = () => Promise<void>
 
 interface BookFixtures {
   bookCreateServer: BookCreateServerFixture
+  bookPreviewServer: BookPreviewServerFixture
   booksPageServer: BooksPageServerFixture
   bookOrderServer: BookOrderServerFixture
   fieldNotes: FieldNotesFixture
@@ -137,6 +145,35 @@ export const test = base.extend<BookFixtures>({
     },
     { timeout: 180_000 },
   ],
+  bookPreviewServer: [
+    async ({ request }, provide, testInfo) => {
+      const releaseLock = await acquireBookIntegrationLock()
+      const sandbox = createBookSandbox()
+      const port = 9299 + testInfo.workerIndex
+
+      try {
+        const server = await startViteServer(sandbox.root, port)
+        const baseURL = `http://127.0.0.1:${port}`
+
+        try {
+          await provide({
+            baseURL,
+            preview: (bookSlug, chapterSlug, content) =>
+              request.post(`${baseURL}/books/${bookSlug}/chapters/${chapterSlug}/preview`, {
+                data: content,
+              }),
+            sandbox,
+          })
+        } finally {
+          await server.close()
+        }
+      } finally {
+        sandbox.cleanup()
+        releaseLock()
+      }
+    },
+    { timeout: 180_000 },
+  ],
   booksPageServer: [
     async ({ request }, provide, testInfo) => {
       const releaseLock = await acquireBookIntegrationLock()
@@ -151,6 +188,7 @@ export const test = base.extend<BookFixtures>({
           await provide({
             baseURL,
             delete: (slug) => request.delete(`${baseURL}/books/${slug}`),
+            rename: (slug, title) => request.put(`${baseURL}/books/${slug}/title`, { data: title }),
             sandbox,
           })
         } finally {
