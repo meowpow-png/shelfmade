@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { BookDeleteDialog } from '@/client/BookDeleteDialog'
 import { BookOpenIcon } from '@/client/BookOpenIcon'
@@ -20,9 +20,23 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
   const [creating, setCreating] = useState(false)
   const [renamingSlug, setRenamingSlug] = useState<string>()
   const [deleteCandidateSlug, setDeleteCandidateSlug] = useState<string>()
+  const lastReservedRenameSequence = useRef(0)
+  const appliedRenameSequence = useRef(0)
 
   const deleteCandidate = books.find((book) => book.slug === deleteCandidateSlug)
   const menuDisabled = creating || renamingSlug !== undefined
+
+  function reserveRenameSequence() {
+    lastReservedRenameSequence.current += 1
+    return lastReservedRenameSequence.current
+  }
+
+  // Drops a write behind one already applied, so a stale rename response can't revert a newer one
+  function applyRenamedBooks(sequence: number, updater: (current: BookSummary[]) => BookSummary[]) {
+    if (sequence < appliedRenameSequence.current) return
+    appliedRenameSequence.current = sequence
+    setBooks(updater)
+  }
 
   function createBook(title: string) {
     setCreating(true)
@@ -50,21 +64,23 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
     const previousTitle = books.find((book) => book.slug === slug)?.title
 
     // Optimistic: avoids a flash of the old title while the request is in flight
-    setBooks((current) =>
+    // Shares the request's sequence, guarding against a second rename of the same book
+    const sequence = reserveRenameSequence()
+    applyRenamedBooks(sequence, (current) =>
       current.map((book) => (book.slug === slug ? { ...book, title: trimmed } : book)),
     )
 
     fetch(`/books/${slug}/title`, { method: 'PUT', body: trimmed })
       .then((response) => response.json() as Promise<BookSummary>)
       .then(({ title: nextTitle }) =>
-        setBooks((current) =>
+        applyRenamedBooks(sequence, (current) =>
           current.map((book) => (book.slug === slug ? { ...book, title: nextTitle } : book)),
         ),
       )
       .catch((error: unknown) => {
         console.error(`Failed to rename book "${slug}":`, error)
         if (previousTitle === undefined) return
-        setBooks((current) =>
+        applyRenamedBooks(reserveRenameSequence(), (current) =>
           current.map((book) => (book.slug === slug ? { ...book, title: previousTitle } : book)),
         )
       })

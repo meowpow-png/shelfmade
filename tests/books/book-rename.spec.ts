@@ -224,3 +224,58 @@ test('a failed rename request reverts to the old title', async ({ openBooksPage,
   // Reverts once the failure comes back
   await expect(page.getByText('Field Notes from a Small Coast', { exact: true })).toBeVisible()
 })
+
+test('a second rename fired before the first resolves must not be overwritten by the stale response', async ({
+  openBooksPage,
+  page,
+}) => {
+  await openBooksPage()
+
+  let releaseFirstPut: () => void
+  let releaseSecondPut: () => void
+  const firstPutHeld = new Promise<void>((resolve) => {
+    releaseFirstPut = resolve
+  })
+  const secondPutHeld = new Promise<void>((resolve) => {
+    releaseSecondPut = resolve
+  })
+  let putCount = 0
+  await page.route('**/books/field-notes/title', async (route) => {
+    putCount += 1
+    await (putCount === 1 ? firstPutHeld : secondPutHeld)
+    await route.continue()
+  })
+
+  await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.locator('.book-row-rename').fill('First')
+  await page.locator('.book-row-rename').press('Enter')
+  const firstPutDone = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/field-notes/title') && response.request().postData() === 'First',
+  )
+
+  // The row's menu re-enables before the first PUT resolves, letting a second rename fire early
+  await expect(page.getByRole('button', { name: 'Actions for First' })).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Actions for First' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.locator('.book-row-rename').fill('Second')
+  await page.locator('.book-row-rename').press('Enter')
+  const secondPutDone = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/field-notes/title') && response.request().postData() === 'Second',
+  )
+
+  releaseSecondPut!()
+  await secondPutDone
+  await expect(page.getByText('Second', { exact: true })).toBeVisible()
+
+  releaseFirstPut!()
+  await firstPutDone
+
+  // toBeVisible() stops at the first match, so wait for the stale .then to land before asserting
+  await page.waitForTimeout(200)
+
+  await expect(page.getByText('Second', { exact: true })).toBeVisible()
+})
