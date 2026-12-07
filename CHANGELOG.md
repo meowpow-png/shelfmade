@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- Link from the visual editor back to the books page, in the topbar breadcrumb
+- Ability to rename books from their row menu on the books page
+- Empty state for books page when there are no books yet
+- Per-chapter pagination caching (book-wide page numbers and instant chapter switching)
+- Automatic browser reload when runtime assets change in dev
+- Fade at the top and bottom of the chapter list when there's more to scroll to
+
+### Changed
+
+- New book slugs no longer change if the book is renamed
+- Chapters start on a new page by default
+- Typing in a chapter no longer repaginates the whole book, fixing editor lag
+- Live preview shows only the chapter being edited, instead of the full book
+- Live preview no longer waits on the chapter save to update
+
+### Fixed
+
+- Chapter navigation scrollbar
+- Stale runtime files being served during dev
+- Empty directories left behind in builds
+- Book-delete dialog showing the previous book's typed title
+- Blank lines at the top of a chapter not persisting on save
+- Same blank-line loss when renaming or reordering chapters
+- Frontmatter separator shown as editable body text
+- Frontmatter parsing breaking on hand-edited chapter files
+- Stale title flash on rename commit
+
+### Removed
+
+- Dead "+ New book" button in the static-build index page
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
@@ -65,7 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support for multiple books and stylesheets in one project
 - MIT licence
 
-[Unreleased]: https://github.com/meowpow-png/shelfmade/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/meowpow-png/shelfmade/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.4.0
 [0.3.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.3.0
 [0.2.1]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.2.1
 [0.2.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.2.0
