@@ -223,6 +223,11 @@ jobs:
         continue-on-error: true
         run: npm run knip
 
+      - name: Run example book type checking
+        id: typecheck_examples
+        continue-on-error: true
+        run: npm run typecheck:examples
+
       - name: Write job summary
         if: always()
         env:
@@ -231,6 +236,7 @@ jobs:
           TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           KNIP_OUTCOME: ${{ steps.knip.outcome }}
+          TYPECHECK_EXAMPLES_OUTCOME: ${{ steps.typecheck_examples.outcome }}
         run: sh .github/scripts/render-quality-summary.sh >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report check results
@@ -242,6 +248,7 @@ jobs:
             "${{ steps.typecheck.outcome }}"
             "${{ steps.build.outcome }}"
             "${{ steps.knip.outcome }}"
+            "${{ steps.typecheck_examples.outcome }}"
           )
           for outcome in "${outcomes[@]}"; do
             [ "$outcome" = "success" ] || exit 1

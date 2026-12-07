@@ -70,8 +70,9 @@
     "lint:fix:stylelint": "stylelint \"**/*.css\" --allow-empty-input --fix",
     "lint:fix": "run-s --continue-on-error lint:fix:eslint lint:fix:stylelint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p tests",
+    "typecheck:examples": "tsc --noEmit -p examples/sample-book",
     "knip": "knip",
-    "qualitycheck": "run-s --continue-on-error format:check lint typecheck build knip"
+    "qualitycheck": "run-s --continue-on-error format:check lint typecheck build knip typecheck:examples"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

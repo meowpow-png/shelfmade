@@ -42,6 +42,12 @@ Type checking uses plain `tsc --noEmit`. There's no auto-fix here, you actually 
 npm run typecheck
 ```
 
+`examples/sample-book` is type-checked separately, after `build`, since it resolves the `shelfmade` dependency through `dist/`:
+
+```sh
+npm run typecheck:examples
+```
+
 ## Build
 
 The build script runs `tsc`, then `tsc-alias`, then copies `src/runtime` and `src/assets` into `dist/`. So it doubles as a check that path aliases resolve correctly, not just that types are valid, and it's also what makes the published package runnable: the engine loads the runtime's pagination rules and styles from that copied output.
