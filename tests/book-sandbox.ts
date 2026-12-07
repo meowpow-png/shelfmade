@@ -1,4 +1,12 @@
-import { cpSync, mkdtempSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
@@ -21,8 +29,10 @@ export function createBookSandbox(): BookSandbox {
   const root = mkdtempSync(join(SANDBOXES_DIR, 'book-'))
 
   // package.json/tsconfig.json deliberately excluded: WebStorm treats a sandbox with one as its own npm project
-  for (const entry of ['books', 'shelfmade.config.ts']) {
-    cpSync(join(SAMPLE_BOOK, entry), join(root, entry), { recursive: true })
+  // components/ is optional: only present while the sample book has shared components outside a book dir
+  for (const entry of ['books', 'shelfmade.config.ts', 'components']) {
+    const source = join(SAMPLE_BOOK, entry)
+    if (existsSync(source)) cpSync(source, join(root, entry), { recursive: true })
   }
 
   // Only "shelfmade" itself needs linking;
