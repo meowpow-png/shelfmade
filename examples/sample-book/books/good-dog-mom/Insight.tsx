@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react'
 
+import '../../components/insight.css'
+
 interface InsightProps {
   children: ReactNode
 }

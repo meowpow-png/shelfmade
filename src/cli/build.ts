@@ -6,8 +6,8 @@ import { resolveBooks } from '@/engine/books'
 import { renderBooks } from '@/engine/render'
 
 export async function build(root: string) {
-  const { config } = await loadConfig(root)
-  const books = await resolveBooks(config, root)
+  const { config, css: rootCss } = await loadConfig(root)
+  const books = await resolveBooks(config, root, { rootCss })
   const outDir = join(root, 'dist')
 
   renderBooks(books, outDir)

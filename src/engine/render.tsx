@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { type ComponentType } from 'react'
 
@@ -20,6 +20,8 @@ export interface Book {
   // order is only ever set by the dev-server's eager backfill, never by a static build
   chapters: { slug: string; title: string; content: string; path: string; order?: number }[]
   App: ComponentType
+  // Absolute paths to CSS imported by the book's components, outside the book dir
+  componentCss: string[]
 }
 
 // src/runtime in dev, dist/runtime when built (copied next to the compiled engine)
@@ -32,19 +34,49 @@ export const PAGED_POLYFILL = resolve(
   '../dist/paged.polyfill.min.js',
 )
 
+// Dedupes by resolved path, keeping first-seen order, so a component CSS file
+// shared across the root config and a book config ships once, not twice
+export function mergeComponentCss(...lists: string[][]): string[] {
+  return [...new Set(lists.flat())]
+}
+
+// Component CSS lives outside the book dir, so each file is copied in next to
+// it under a slug-scoped folder; a basename clash gets a numeric suffix
+function copyComponentCss(paths: string[], outDir: string, slug: string): string[] {
+  if (paths.length === 0) return []
+
+  const componentsDir = join(outDir, 'books', slug, '_components')
+  mkdirSync(componentsDir, { recursive: true })
+
+  const used = new Set<string>()
+  return paths.map((path) => {
+    const ext = extname(path)
+    const stem = basename(path, ext)
+    let name = `${stem}${ext}`
+    for (let i = 1; used.has(name); i++) name = `${stem}-${i}${ext}`
+    used.add(name)
+
+    copyFileSync(path, join(componentsDir, name))
+    return `books/${slug}/_components/${name}`
+  })
+}
+
 export function renderBooks(books: Book[], outDir: string) {
   mkdirSync(join(outDir, 'shelfmade/vendor'), { recursive: true })
   copyAssets(RUNTIME_DIR, join(outDir, 'shelfmade'))
   copyFileSync(PAGED_POLYFILL, join(outDir, 'shelfmade/vendor/paged.polyfill.min.js'))
 
-  for (const { slug, documentTitle, lang, pageSize, dir, App } of books) {
+  for (const { slug, documentTitle, lang, pageSize, dir, App, componentCss } of books) {
     const body = renderToStaticMarkup(<App />)
     copyAssets(dir, join(outDir, 'books', slug))
 
-    const stylesheets = readdirSync(dir)
+    const bookCss = readdirSync(dir)
       .filter((file) => file.endsWith('.css'))
       .sort()
       .map((file) => `books/${slug}/${file}`)
+
+    // Component styles load first so a book's own CSS can override them
+    const stylesheets = [...copyComponentCss(componentCss, outDir, slug), ...bookCss]
 
     writeFileSync(
       join(outDir, `${slug}.html`),
