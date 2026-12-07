@@ -19,7 +19,7 @@ test('a component CSS import outside the book directory is collected for build/p
     mkdirSync(join(bookDir, 'content'), { recursive: true })
     writeFileSync(
       join(bookDir, 'Widget.tsx'),
-      "import '../../components/widget.css'\n\nexport function Widget() {\n  return <div className=\"widget\" />\n}\n",
+      'import \'../../components/widget.css\'\n\nexport function Widget() {\n  return <div className="widget" />\n}\n',
     )
     writeFileSync(
       join(bookDir, 'book.config.ts'),
@@ -46,7 +46,7 @@ test('component CSS from the root config and a book config are merged and dedupe
     writeFileSync(bookOnlyCss, '.book-only {}\n')
     writeFileSync(
       join(sandbox.root, 'components', 'Shared.tsx'),
-      "import './shared.css'\n\nexport function Shared() {\n  return <div className=\"shared\" />\n}\n",
+      'import \'./shared.css\'\n\nexport function Shared() {\n  return <div className="shared" />\n}\n',
     )
 
     writeFileSync(
@@ -88,7 +88,7 @@ test('renderBooks copies component CSS into dist and links it ahead of book-dir 
     writeFileSync(join(bookDir, 'book.css'), '.book { color: blue; }\n')
     writeFileSync(
       join(bookDir, 'Widget.tsx'),
-      "import '../../components/widget.css'\n\nexport function Widget() {\n  return <div className=\"widget\" />\n}\n",
+      'import \'../../components/widget.css\'\n\nexport function Widget() {\n  return <div className="widget" />\n}\n',
     )
     writeFileSync(
       join(bookDir, 'book.config.ts'),
