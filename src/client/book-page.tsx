@@ -350,6 +350,7 @@ function swapIntoDisplay(displayDoc: Document, pages: Node, styleSources: HTMLSt
   const hot = import.meta.hot
   const domSwapStart = performance.now()
 
+  // Old pages and styles are removed before new ones are inserted, so a style tag never applies to content still visible mid-swap
   displayDoc.body.replaceChildren()
   const oldDisplayStyles: HTMLStyleElement[] = (hot ? hot.data.displayStyles : displayStyles) ?? []
   oldDisplayStyles.forEach((style) => style.remove())
