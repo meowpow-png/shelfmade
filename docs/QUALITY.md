@@ -64,6 +64,8 @@ Knip is used for flagging unused files, exports, and dependencies. No auto-fix h
 npm run knip
 ```
 
+`examples/**` and `template/**` are excluded on purpose, not an oversight: those books are discovered by the CLI through filesystem convention (`book.config.ts`, `App.tsx`, etc.), never statically imported, so knip's static analysis can't see the real usage and flags everything in them as unused.
+
 ## Tests
 
 Tests use Playwright, checking the pagination rules against the fixtures in `tests/fixtures/` in both Chromium and Firefox. They aren't part of `qualitycheck`, so run them separately, on your machine or in the Playwright container, which has both browsers installed:
@@ -75,7 +77,19 @@ just test
 
 ## Example book
 
-`examples/sample-book/` is a book project structured like a real one, linked to this repository with a `file:` dependency. Preview it at `http://localhost:8080` with live reload:
+`examples/sample-book/` is a book project structured like a real one, linked to this repository with a `file:` dependency.
+
+Not every `qualitycheck` step treats it the same way:
+
+| Check      | Covers it? | Notes                                                                                                           |
+| ---------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| Format     | Yes        | No ignore rule excludes it.                                                                                     |
+| Lint       | Yes        | No ignore rule excludes it.                                                                                     |
+| Type check | Yes        | Separately, via `typecheck:examples`, after `build` (see above).                                                |
+| Build      | N/A        | Builds the `shelfmade` package, not the example; the example is smoke-built separately in CI (`example:build`). |
+| Knip       | No         | Excluded on purpose (see above).                                                                                |
+
+Preview it at `http://localhost:8080` with live reload:
 
 ```sh
 npm run dev
@@ -109,7 +123,9 @@ Hooks are installed automatically by the `prepare` script, which runs on `npm in
 
 ## CI
 
-GitHub Actions runs CI on pushes and pull requests targeting `main` and `dev` when relevant files change, and it can also be started manually. There are two jobs:
+GitHub Actions runs CI on pushes and pull requests targeting `main` and `dev` when relevant files change, and it can also be started manually. A `Detect Paths` job checks which paths changed and gates the other two jobs accordingly, so e.g. a change under `docs/**` alone runs **Quality Checks** but skips **Test**. Manual runs (`workflow_dispatch`) always run both jobs regardless of what changed.
+
+There are two jobs:
 
 - **Quality Checks** runs the same checks as `npm run qualitycheck`
 - **Test** runs the Playwright tests in both browsers, then builds the sample book
