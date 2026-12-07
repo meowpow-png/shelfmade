@@ -91,6 +91,7 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
     const previousTitle = chapters.find((chapter) => chapter.slug === chapterSlug)?.title
 
     // Optimistic: avoids a flash of the old title while the request is in flight
+    // Shares the request's sequence, guarding against a concurrent reorder/create/delete
     const sequence = chaptersStore.reserveSequence()
     chaptersStore.set(
       chapters.map((chapter) =>
