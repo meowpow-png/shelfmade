@@ -199,6 +199,7 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
       // Refreshed from disk on every flush, or a stale cache would silently undo a concurrent reorder
       const fresh = splitFrontmatter(selectedChapter.content)
       previous.frontmatter = fresh.frontmatter
+      // Body-only comparison, so a frontmatter-only change (e.g. a concurrent reorder) never banners
       if (fresh.body === splitFrontmatter(previous.lastSynced).body) return
 
       if (conflictStore.getSnapshot() === selectedChapter.content) return

@@ -20,6 +20,7 @@ export function createBookSandbox(): BookSandbox {
   mkdirSync(SANDBOXES_DIR, { recursive: true })
   const root = mkdtempSync(join(SANDBOXES_DIR, 'book-'))
 
+  // package.json/tsconfig.json deliberately excluded: WebStorm treats a sandbox with one as its own npm project
   for (const entry of ['books', 'shelfmade.config.ts']) {
     cpSync(join(SAMPLE_BOOK, entry), join(root, entry), { recursive: true })
   }
