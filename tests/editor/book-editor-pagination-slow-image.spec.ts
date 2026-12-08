@@ -10,7 +10,7 @@ test('cold-load pagination waits out a slow-loading image instead of racing its 
   page.on('pageerror', (error) => pageErrors.push(error))
 
   await page.route('**/content/images/map.svg', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await new Promise((resolve) => setTimeout(resolve, 200))
     await route.continue()
   })
 

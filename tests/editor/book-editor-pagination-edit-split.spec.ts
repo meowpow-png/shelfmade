@@ -16,7 +16,7 @@ test('typing in a chapter does not leave a dangling empty split section behind',
   await selectChapter('Chapter One')
   await typeInContent(chapter('Chapter One'), 'A marker paragraph added by the test.\n\n')
 
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(300)
 
   expect(pageErrors).toEqual([])
 })

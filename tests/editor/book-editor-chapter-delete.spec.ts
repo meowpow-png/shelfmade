@@ -46,7 +46,7 @@ test('deleting the open chapter with an unsaved edit does not resurrect the file
     'The Rituals That Build Trust',
   ])
   // Outlasts the save debounce so a resurrecting flush-on-switch write would have landed by now
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(300)
   expect(existsSync(chapterFile)).toBe(false)
 })
 

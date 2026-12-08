@@ -118,7 +118,7 @@ test('a CSS edit to another book is ignored', async ({ openBook, page, sandbox }
   const original = readFileSync(cssFile, 'utf-8')
   writeFileSync(cssFile, original.replace('#c2653f', '#123456'))
 
-  // No positive signal to await, so give the debounce+reset window a chance to (not) fire
-  await page.waitForTimeout(500)
+  // No positive signal to await, so give the 200ms remount debounce a margin to (not) fire
+  await page.waitForTimeout(400)
   expect(await computeFrameWasReset(page)).toBe(false)
 })

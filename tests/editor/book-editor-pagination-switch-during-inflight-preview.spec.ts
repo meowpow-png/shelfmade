@@ -28,13 +28,13 @@ test('switching chapters while an edit preview push is still in flight still sho
   })
 
   await replaceContent(page, 'INFLIGHT SWITCH MARKER TEXT')
-  // Generous margin past the preview debounce, so the push has fired and is now held by the route
-  await page.waitForTimeout(300)
+  // Margin past the 50ms preview debounce, so the push has fired and is now held by the route
+  await page.waitForTimeout(150)
 
   await selectChapter('Chapter Two')
   releasePreview!()
   // Lets the held response finish resolving/caching before we come back
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(100)
 
   await selectChapter('Chapter One')
   await expect.poll(() => displayFrameText(page)).toContain('INFLIGHT SWITCH MARKER TEXT')

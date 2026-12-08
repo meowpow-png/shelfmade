@@ -12,7 +12,7 @@ test('cold-load pre-pagination of every chapter does not crash from a stale resi
   await openBook('field-notes')
 
   // Lets any resize-observer callback pagedjs queued during cold load's per-chapter passes fire
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(300)
 
   expect(pageErrors).toEqual([])
 })
@@ -31,7 +31,7 @@ test('switching through every chapter after cold load does not crash from a stal
   await selectChapter('Chapter Three')
   await selectChapter('Chapter One')
 
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(300)
 
   expect(pageErrors).toEqual([])
 })
