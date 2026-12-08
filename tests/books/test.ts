@@ -1,13 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { expect, test as base, type APIResponse } from '@playwright/test'
+import { type APIResponse, expect, test as base } from '@playwright/test'
 
 import { startViteServer } from '../../src/cli/vite-server'
 import { resolveBooks, withOrder } from '../../src/engine/books'
 import {
   acquireBookIntegrationLock,
+  type BookSandbox,
   chapterPath,
   createBookSandbox,
-  type BookSandbox,
 } from '../book-sandbox'
 
 const FIELD_NOTES_FILES = ['chapter-1.mdx', 'chapter-2.mdx', 'chapter-3.mdx'] as const

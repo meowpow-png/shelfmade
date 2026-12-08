@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { withOrder } from '../../src/engine/books'
-import { chapterPath, type BookSandbox } from '../book-sandbox'
+import { type BookSandbox, chapterPath } from '../book-sandbox'
 import { customBaselinePort, expect, test } from './test'
 
 function seedFieldNoteOrders(sandbox: BookSandbox) {

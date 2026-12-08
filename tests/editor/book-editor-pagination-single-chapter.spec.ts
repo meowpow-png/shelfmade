@@ -1,6 +1,6 @@
 import { unlinkSync } from 'node:fs'
 
-import { chapterPath, type BookSandbox } from '../book-sandbox'
+import { type BookSandbox, chapterPath } from '../book-sandbox'
 import { chapterDeletionPort, expect, test } from './test'
 import { getOwnPageCount, getPageOffset, replaceContent } from './pagination-helpers'
 

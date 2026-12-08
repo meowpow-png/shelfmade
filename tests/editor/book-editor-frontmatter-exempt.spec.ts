@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { chapterPath, type BookSandbox } from '../book-sandbox'
+import { type BookSandbox, chapterPath } from '../book-sandbox'
 import { customBaselinePort, expect, test } from './test'
 
 // Tests share a mutable worker sandbox and must run in declaration order.

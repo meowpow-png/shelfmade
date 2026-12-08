@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { expect, test as base, type Locator } from '@playwright/test'
+import { expect, type Locator, test as base } from '@playwright/test'
 
 type OpenFixture = (name: string) => Promise<void>
 export type PaginateFixture = (name: string) => Promise<Locator>

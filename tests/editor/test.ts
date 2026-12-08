@@ -1,20 +1,20 @@
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import {
-  expect,
-  test as base,
   type APIRequestContext,
+  expect,
   type Locator,
   type Page,
+  test as base,
 } from '@playwright/test'
 import { type ViteDevServer } from 'vite'
 
 import { startViteServer } from '../../src/cli/vite-server'
 import {
   acquireBookIntegrationLock,
+  type BookSandbox,
   createBookSandbox,
   SAMPLE_BOOK,
-  type BookSandbox,
 } from '../book-sandbox'
 
 interface EditorServerOptions {
