@@ -22,9 +22,7 @@ Tests that read or write a book must create an isolated book sandbox through the
 
 Never mutate `examples/sample-book`. It is source material for sandboxes and local development, not a test workspace. Make all test-only edits in the sandbox.
 
-Some server and editor fixtures are shared for the lifetime of a worker. Server-backed book tests reset automatically: before each test, the sandbox's book content and shared components are restored to the example book's pristine state, so a spec can freely create, delete, or edit files without cleaning up by hand. The reset fails the test, rather than passing silently, if anything is still out of sync afterward.
-
-A spec that needs a different starting sandbox sets it up through its own fixture option and is excluded from the automatic reset; it's then responsible for re-establishing that baseline before each of its own tests.
+Server-backed book tests reset automatically: before each test, the sandbox's book content and shared components are restored to the example book's pristine state, so a spec can freely create, delete, or edit files without cleaning up by hand. The reset fails the test, rather than passing silently, if anything is still out of sync afterward.
 
 Delete a file through the real delete route rather than a raw filesystem call when the deletion should be visible to a freshly navigated page. A raw delete immediately followed by a new page load can race the dev server's file watcher and hang; the delete route avoids this by updating the watcher synchronously.
 
@@ -50,14 +48,15 @@ A spec with its own dedicated server is excluded from the automatic reset above 
 
 ## Order-lock behavior
 
-Chapter-order writes use a per-content-directory lock (the **order lock** — distinct from the book-integration lock above). It protects both eager order backfill and runtime reorder requests, so concurrent processes cannot write competing chapter orders.
+Chapter-order writes use a per-content-directory lock (the **order lock**), distinct from the book-integration lock above. It protects both eager order backfill and runtime reorder requests, so concurrent processes cannot write competing chapter orders.
 
 **When it's taken:**
 
-- Only when needed — fully ordered content skips it, and static builds never backfill or write source files
+- Only when needed: fully ordered content skips it
+- Static builds never backfill or write source files
 - Once acquired, the process re-reads the chapters before writing, so it works from the latest state
 
-**Waiting behavior** — preserve these properties when changing any runtime behavior that writes chapter order:
+**Waiting behavior**: preserve these properties when changing any runtime behavior that writes chapter order.
 
 - Cooperative: a blocked caller retries asynchronously, yielding to the event loop between attempts
 - Stale locks from interrupted processes are reclaimed
@@ -99,9 +98,12 @@ When a fixed sleep is unavoidable, size it from the real debounce or timeout con
 
 - Choose the smallest test layer that covers the behavior
 - Reuse or extend the relevant shared fixture instead of repeating setup
-- Use an isolated sandbox for any book reads or writes; never edit the example book
+- Use an isolated sandbox for any book reads or writes
+- Never edit an example book
 - Add server-backed specs to the book-integration matcher
-- Reuse the shared server fixture and lock; use serial mode only when tests genuinely depend on order
-- Rely on the automatic sandbox reset between tests; only add your own reset if the spec sets up a non-pristine baseline, and delete files through the real route instead of a raw filesystem call
-- Favor an event-driven wait over a fixed sleep; if a sleep is unavoidable, derive it from a real exported constant, not a copied number
-- Run the focused spec. Run `just test` from the host for shared infrastructure or cross-cutting changes
+- Reuse the shared server fixture and lock; only give a spec its own dedicated server for a genuine functional reason
+- Use serial mode only when tests genuinely depend on order
+- Rely on the automatic sandbox reset between tests; only add your own reset if the spec sets up a non-pristine baseline
+- Delete files through the real route instead of a raw filesystem call
+- Favor an event-driven wait over a fixed sleep
+- If a sleep is unavoidable, derive it from a real exported constant, not a copied number
