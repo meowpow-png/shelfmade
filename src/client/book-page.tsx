@@ -31,6 +31,7 @@ declare global {
     __SHELFMADE_PREVIEW_DEBOUNCE_MS__: number
     __SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
+    __SHELFMADE_CSS_RELOADS_HANDLED__?: number
   }
 }
 
@@ -120,6 +121,10 @@ if (bookCssChangedHot && !bookCssChangedHot.data.bookCssChangedWired) {
     if (payload.slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
     queueComputeWork(() => resetComputeFrame(container))
       .then(() => requestMount(container, undefined, getPreviewBridge().reserveSequence()))
+      .then(() => {
+        window.__SHELFMADE_CSS_RELOADS_HANDLED__ =
+          (window.__SHELFMADE_CSS_RELOADS_HANDLED__ ?? 0) + 1
+      })
       .catch((error: unknown) => console.error('Failed to reload book stylesheets:', error))
   })
 }

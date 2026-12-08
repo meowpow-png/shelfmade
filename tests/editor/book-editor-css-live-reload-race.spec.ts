@@ -8,19 +8,8 @@ function displayFrame(page: Parameters<typeof displayFrameText>[0]) {
   return page.frames().find((candidate) => candidate.url().includes('-display-frame'))!
 }
 
-// Marks the live compute frame so a later check can tell whether it was torn down and recreated
-async function markComputeFrame(page: Parameters<typeof displayFrameText>[0]) {
-  await page.evaluate(() => {
-    document
-      .querySelector('iframe[src*="-preview-frame"]')
-      ?.setAttribute('data-test-marker', 'before-edit')
-  })
-}
-
-function computeFrameWasReset(page: Parameters<typeof displayFrameText>[0]): Promise<boolean> {
-  return page.evaluate(
-    () => document.querySelector('iframe[data-test-marker="before-edit"]') === null,
-  )
+function cssReloadsHandled(page: Parameters<typeof displayFrameText>[0]): Promise<number> {
+  return page.evaluate(() => window.__SHELFMADE_CSS_RELOADS_HANDLED__ ?? 0)
 }
 
 test('a live chapter edit racing a CSS edit does not deadlock', async ({
@@ -33,7 +22,7 @@ test('a live chapter edit racing a CSS edit does not deadlock', async ({
   writeFileSync(cssFile, baseline)
 
   await openBook('field-notes')
-  await markComputeFrame(page)
+  const reloadsBefore = await cssReloadsHandled(page)
 
   await page.locator('.cm-content').click()
   await page.keyboard.press('Control+Home')
@@ -42,7 +31,7 @@ test('a live chapter edit racing a CSS edit does not deadlock', async ({
   writeFileSync(cssFile, baseline.replace('#222222', '#00aaff'))
 
   // Proves the CSS-change mechanism fired, since the chapter edit alone can repaginate too
-  await expect.poll(() => computeFrameWasReset(page)).toBe(true)
+  await expect.poll(() => cssReloadsHandled(page)).toBe(reloadsBefore + 1)
   await expect.poll(() => displayFrameText(page)).toContain('RaceMarkerOne')
   await expect
     .poll(() =>
