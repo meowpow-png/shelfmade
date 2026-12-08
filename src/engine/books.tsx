@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import {
   existsSync,
   mkdirSync,
@@ -152,6 +153,10 @@ const LOCK_STALE_MS = 30_000
 const LOCK_WAIT_MS = 10_000
 const LOCK_RETRY_MS = 50
 
+// Test-observable signal that a caller just hit a held lock and is about to retry
+export const orderLockEvents = new EventEmitter()
+export const ORDER_LOCK_RETRY_EVENT = 'retry'
+
 // Atomic mkdir as a cross-process mutex against the backfill below
 export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise<T>): Promise<T> {
   const lockPath = join(contentDir, '.order.lock')
@@ -172,6 +177,7 @@ export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise
       }
       if (Date.now() - start > LOCK_WAIT_MS)
         throw new Error(`Timed out acquiring order lock: ${contentDir}`)
+      orderLockEvents.emit(ORDER_LOCK_RETRY_EVENT, contentDir)
       await new Promise((resolveDelay) => setTimeout(resolveDelay, LOCK_RETRY_MS))
     }
   }

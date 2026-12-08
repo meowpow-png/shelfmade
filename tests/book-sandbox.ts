@@ -1,6 +1,8 @@
 import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '../src/engine/books'
+
 export const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
 const PACKAGE_ROOT = resolve(__dirname, '..')
 const BOOK_INTEGRATION_LOCK = 'book-integration'
@@ -40,6 +42,18 @@ export function createBookSandbox(): BookSandbox {
 
 export function chapterPath(sandbox: BookSandbox, bookSlug: string, chapterFile: string): string {
   return join(sandbox.root, 'books', bookSlug, 'content', chapterFile)
+}
+
+// Resolves once withOrderLock hits a held lock for this contentDir and is about to retry
+export function waitForOrderLockRetry(contentDir: string): Promise<void> {
+  return new Promise((resolveRetry) => {
+    const onRetry = (retriedDir: string) => {
+      if (retriedDir !== contentDir) return
+      orderLockEvents.off(ORDER_LOCK_RETRY_EVENT, onRetry)
+      resolveRetry()
+    }
+    orderLockEvents.on(ORDER_LOCK_RETRY_EVENT, onRetry)
+  })
 }
 
 // Cross-process mutex via atomic mkdir

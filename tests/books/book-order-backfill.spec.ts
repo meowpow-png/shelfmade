@@ -2,11 +2,8 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { withOrderLock } from '../../src/engine/books'
+import { waitForOrderLockRetry } from '../book-sandbox'
 import { expect, test } from './test'
-
-function wait(ms: number) {
-  return new Promise((resolveWait) => setTimeout(resolveWait, ms))
-}
 
 function fieldNotesContentDir(sandboxRoot: string) {
   return join(sandboxRoot, 'books', 'field-notes', 'content')
@@ -59,12 +56,13 @@ test('waiting for the order lock yields to the event loop', async ({ fieldNotes 
   mkdirSync(lockPath)
 
   let callbackRan = false
+  const retried = waitForOrderLockRetry(contentDir)
   const waiting = withOrderLock(contentDir, () => {
     callbackRan = true
   })
 
   try {
-    await wait(75)
+    await retried
     expect(callbackRan).toBe(false)
   } finally {
     rmSync(lockPath, { recursive: true, force: true })
@@ -87,10 +85,11 @@ test('order lock allows only one writer at a time', async ({ fieldNotes }) => {
     await firstCanFinish
     events.push('first finished')
   })
+  const secondRetried = waitForOrderLockRetry(contentDir)
   const second = withOrderLock(contentDir, () => events.push('second started'))
 
   try {
-    await wait(75)
+    await secondRetried
     expect(events).toEqual(['first started'])
   } finally {
     releaseFirst!()
