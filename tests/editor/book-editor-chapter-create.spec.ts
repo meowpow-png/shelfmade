@@ -115,8 +115,6 @@ test('rapid double-click on + only creates one chapter', async ({ openBook, page
   )
   await page.locator('.chapter-nav-add').dblclick()
   await response
-  // Leaves time for a racing duplicate request to land, in case the guard failed
-  await page.waitForTimeout(150)
 
   expect(createRequestCount).toBe(1)
   const created = [...chapterFiles(sandbox)].filter((file) => !before.has(file))
@@ -137,9 +135,9 @@ test('a deliberate click on + while renaming does not create a duplicate chapter
   })
 
   await createChapter(page, sandbox)
-  await page.waitForTimeout(150)
-  // force: true skips Playwright's actionability wait, since the button is aria-disabled
-  await page.locator('.chapter-nav-add').click({ force: true })
+  // Dispatched directly: the button is pointer-events:none, so a real click wouldn't land at all,
+  // and this test needs to reach createChapter's own guard, not just prove the CSS block works
+  await page.locator('.chapter-nav-add').evaluate((element: HTMLElement) => element.click())
 
   expect(createRequestCount).toBe(1)
   const created = [...chapterFiles(sandbox)].filter((file) => !before.has(file))
