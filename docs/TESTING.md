@@ -22,7 +22,11 @@ Tests that read or write a book must create an isolated book sandbox through the
 
 Never mutate `examples/sample-book`. It is source material for sandboxes and local development, not a test workspace. Make all test-only edits in the sandbox.
 
-Some server and editor fixtures are shared for the lifetime of a worker. If a test changes shared sandbox state, reset the needed baseline before the next test.
+Some server and editor fixtures are shared for the lifetime of a worker. Server-backed book tests reset automatically: before each test, the sandbox's book content and shared components are restored to the example book's pristine state, so a spec can freely create, delete, or edit files without cleaning up by hand. The reset fails the test, rather than passing silently, if anything is still out of sync afterward.
+
+A spec that needs a different starting sandbox sets it up through its own fixture option and is excluded from the automatic reset; it's then responsible for re-establishing that baseline before each of its own tests.
+
+Delete a file through the real delete route rather than a raw filesystem call when the deletion should be visible to a freshly navigated page. A raw delete immediately followed by a new page load can race the dev server's file watcher and hang; the delete route avoids this by updating the watcher synchronously.
 
 ## Server-backed book integration tests
 
@@ -85,10 +89,11 @@ When a fixed sleep is unavoidable, size it from the real debounce or timeout con
 
 ## Adding or changing tests
 
-- [ ] Choose the smallest test layer that covers the behavior.
-- [ ] Reuse or extend the relevant shared fixture instead of repeating setup.
-- [ ] Use an isolated sandbox for any book reads or writes; never edit the example book.
-- [ ] Add server-backed specs to the book-integration matcher.
-- [ ] Reuse the shared server fixture and lock; reset shared worker state between tests, and use serial mode only when tests genuinely depend on order.
-- [ ] Favor an event-driven wait over a fixed sleep; if a sleep is unavoidable, derive it from a real exported constant, not a copied number.
-- [ ] Run the focused spec. Run `just test` from the host for shared infrastructure or cross-cutting changes.
+- Choose the smallest test layer that covers the behavior
+- Reuse or extend the relevant shared fixture instead of repeating setup
+- Use an isolated sandbox for any book reads or writes; never edit the example book
+- Add server-backed specs to the book-integration matcher
+- Reuse the shared server fixture and lock; use serial mode only when tests genuinely depend on order
+- Rely on the automatic sandbox reset between tests; only add your own reset if the spec sets up a non-pristine baseline, and delete files through the real route instead of a raw filesystem call
+- Favor an event-driven wait over a fixed sleep; if a sleep is unavoidable, derive it from a real exported constant, not a copied number
+- Run the focused spec. Run `just test` from the host for shared infrastructure or cross-cutting changes
