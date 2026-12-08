@@ -1,18 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
-import { chapterPath, type BookSandbox } from '../book-sandbox'
+import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
-
-function resetChapterTitle(sandbox: BookSandbox, file: string, title: string) {
-  const path = chapterPath(sandbox, 'field-notes', file)
-  writeFileSync(path, readFileSync(path, 'utf-8').replace(/title: ".*"/, `title: "${title}"`))
-}
-
-// Each test needs the same baseline despite sharing a worker sandbox.
-test.beforeEach(async ({ sandbox }) => {
-  resetChapterTitle(sandbox, 'chapter-1.mdx', 'Chapter One')
-  resetChapterTitle(sandbox, 'chapter-2.mdx', 'Chapter Two')
-})
 
 test('menu rename on a non-selected chapter does not change the selection', async ({
   openBook,

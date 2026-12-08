@@ -1,22 +1,7 @@
-import { copyFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
-import { chapterPath, type BookSandbox } from '../book-sandbox'
 import { chapterDeletionPort, expect, test } from './test'
 import { displayFrameText, getOwnPageCount, getPageOffset } from './pagination-helpers'
 
-const ORIGINAL_CONTENT = resolve(__dirname, '../../examples/sample-book/books/field-notes/content')
-
 test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
-
-// Tests mutate order/content/files, and share a worker-scoped sandbox, so each needs a clean slate
-function resetFieldNotes(sandbox: BookSandbox) {
-  for (const file of ['chapter-1.mdx', 'chapter-2.mdx', 'chapter-3.mdx']) {
-    copyFileSync(resolve(ORIGINAL_CONTENT, file), chapterPath(sandbox, 'field-notes', file))
-  }
-}
-
-test.beforeEach(async ({ sandbox }) => resetFieldNotes(sandbox))
 
 test('reordering a chapter recomputes every offset to match the new order', async ({
   editorBaseURL,
