@@ -2,9 +2,11 @@ import { existsSync, unlinkSync } from 'node:fs'
 
 import { EDITOR_SAVE_DEBOUNCE_MS } from '../../src/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterDeletionPort, expect, test } from './test'
 
 // Chapters disappear only by deleting their file on disk, not through an in-app action.
+
+test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
 
 test('deleting the open chapter falls back selection to the first remaining chapter', async ({
   chapter,

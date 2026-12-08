@@ -37,6 +37,11 @@ export function dedicatedPort(): number {
   return (nextDedicatedPort += 1)
 }
 
+// Deleting a chapter permanently breaks HMR for that path on whichever server runs it
+export function chapterDeletionPort(): number {
+  return dedicatedPort()
+}
+
 type OpenBook = (slug: string) => Promise<void>
 type Chapter = (title: string) => Locator
 type SelectChapter = (title: string) => Promise<void>
