@@ -65,8 +65,9 @@ test('a component CSS edit notifies every book that imports it', async ({
     () => document.getElementById('book-root')?.style.visibility === '',
   )
 
-  await markComputeFrame(page)
-  await markComputeFrame(fieldNotesPage)
+  const fieldNotesReloadsBefore = await fieldNotesPage.evaluate(
+    () => window.__SHELFMADE_CSS_RELOADS_HANDLED__ ?? 0,
+  )
 
   const cssFile = join(sandbox.root, 'components', 'insight.css')
   const original = readFileSync(cssFile, 'utf-8')
@@ -82,8 +83,10 @@ test('a component CSS edit notifies every book that imports it', async ({
     )
     .toBe('rgb(0, 255, 17)')
 
-  // field-notes never renders .insight-label, so a torn-down compute frame is the only signal
-  await expect.poll(() => computeFrameWasReset(fieldNotesPage)).toBe(true)
+  // field-notes never renders .insight-label, so the hot-reload counter is the only signal
+  await expect
+    .poll(() => fieldNotesPage.evaluate(() => window.__SHELFMADE_CSS_RELOADS_HANDLED__ ?? 0))
+    .toBe(fieldNotesReloadsBefore + 1)
 
   await fieldNotesPage.close()
 })
