@@ -40,6 +40,14 @@ One worker per project does not stop the Chromium and Firefox projects from over
 - Reclaims stale locks from interrupted runs
 - Times out rather than waiting forever
 
+## When to isolate a server
+
+Editor and server-backed fixtures default to one server shared for the lifetime of a worker, reused across every file that worker runs. Booting a sandbox and Vite server and taking the book-integration lock has a real wall-clock cost, so the shared default amortizes that cost across files instead of paying it per file.
+
+Give a spec its own dedicated server only for a genuine functional reason: it needs a different starting sandbox, set up through a worker-scoped fixture option (like a custom `prepareSandbox`/`runtimeDir`) before Vite boots. Setting any worker-scoped option to a unique value per file forces a fresh server instance regardless of whether isolation is actually needed, so don't do it by convention or to "be safe." Only do it when the test mutates the sandbox in a way the shared server can't accommodate.
+
+A spec with its own dedicated server is excluded from the automatic reset above and is responsible for re-establishing its baseline before each of its own tests.
+
 ## Order-lock behavior
 
 Chapter-order writes use a per-content-directory lock (the **order lock** — distinct from the book-integration lock above). It protects both eager order backfill and runtime reorder requests, so concurrent processes cannot write competing chapter orders.
