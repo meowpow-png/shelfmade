@@ -86,12 +86,16 @@ jobs:
               - '.github/**'
 
   test:
-    name: Test
+    name: Test (${{ matrix.browser }})
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
     env:
-      PLAYWRIGHT_BROWSERS: chromium firefox
+      PLAYWRIGHT_BROWSERS: ${{ matrix.browser }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -138,7 +142,7 @@ jobs:
       - name: Run tests
         id: test
         continue-on-error: true
-        run: npm test
+        run: npm test -- --project=${{ matrix.browser }} --project=${{ matrix.browser }}-book-integration
 
       - name: Smoke test sample book
         id: smoke
@@ -151,7 +155,7 @@ jobs:
         if: steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.browser }}
           path: |
             playwright-report/
             test-results/
