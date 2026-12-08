@@ -25,6 +25,15 @@ async function replaceContent(page: Page, text: string) {
   await page.keyboard.type(text)
 }
 
+function mountPushesSettled(page: Page): Promise<number> {
+  return page.evaluate(() => window.__SHELFMADE_MOUNT_PUSHES_SETTLED__ ?? 0)
+}
+
+// Waits for a push's fate (applied or dropped as stale) to be decided, instead of guessing a delay
+async function waitForMountPushSettled(page: Page, before: number) {
+  await expect.poll(() => mountPushesSettled(page)).toBeGreaterThan(before)
+}
+
 test('typing in the editor updates the displayed preview', async ({ openBook, page }) => {
   await openBook('field-notes')
 
@@ -86,11 +95,11 @@ test('a preview response that resolves out of order never overwrites a newer one
   await replaceContent(page, 'SequenceGuardMarkerB')
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerB')
 
+  const settledBefore = await mountPushesSettled(page)
   const firstResponse = page.waitForResponse('**/books/field-notes/chapters/chapter-1/preview')
   releaseFirst?.()
   await firstResponse
-  // Without this wait the stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(200)
+  await waitForMountPushSettled(page, settledBefore)
 
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerB')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerA')
@@ -123,18 +132,19 @@ test('stale responses are dropped even after another stale one was already rejec
   await replaceContent(page, 'SequenceGuardMarkerC')
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
 
+  let settledBefore = await mountPushesSettled(page)
   const secondResponse = page.waitForResponse('**/books/field-notes/chapters/chapter-2/preview')
   release[0]?.()
   await secondResponse
-  // Without this wait a stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(200)
+  await waitForMountPushSettled(page, settledBefore)
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerA')
 
+  settledBefore = await mountPushesSettled(page)
   const thirdResponse = page.waitForResponse('**/books/field-notes/chapters/chapter-2/preview')
   release[1]?.()
   await thirdResponse
-  await page.waitForTimeout(200)
+  await waitForMountPushSettled(page, settledBefore)
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerB')
 })
@@ -166,13 +176,14 @@ test('a second push arriving mid-mount replaces a first one already coalesced, n
   await expect.poll(() => requestCount).toBe(3)
 
   // D must replace C's coalesced sequence, not just its html, or it gets dropped as stale
+  const settledBefore = await mountPushesSettled(page)
   release[0]!()
   release[1]!()
   release[2]!()
 
   await expect.poll(() => displayFrameText(page)).toContain('CoalesceMarkerD')
-  // Without this wait a stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(200)
+  // Waits for all three pushes' fates (applied or dropped) to settle, instead of guessing a delay
+  await expect.poll(() => mountPushesSettled(page)).toBeGreaterThanOrEqual(settledBefore + 3)
   expect(await displayFrameText(page)).toContain('CoalesceMarkerD')
   expect(await displayFrameText(page)).not.toContain('CoalesceMarkerC')
 })

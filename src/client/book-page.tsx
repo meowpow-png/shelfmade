@@ -32,7 +32,13 @@ declare global {
     __SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
     __SHELFMADE_CSS_RELOADS_HANDLED__?: number
+    __SHELFMADE_MOUNT_PUSHES_SETTLED__?: number
   }
+}
+
+// Counts each requestMount call once its fate (applied or dropped as stale) is final
+function notifyMountPushSettled() {
+  window.__SHELFMADE_MOUNT_PUSHES_SETTLED__ = (window.__SHELFMADE_MOUNT_PUSHES_SETTLED__ ?? 0) + 1
 }
 
 const container = document.getElementById('book-root')
@@ -530,10 +536,12 @@ async function paginateNewChapterWork(container: HTMLElement, slug: string) {
 
 // A cache-hit switch needs no compute-frame work, so it skips the shared queue and applies directly
 function applyCachedSwitch(container: HTMLElement, entry: ChapterCacheEntry, sequence: number) {
-  getDisplayFrame(container).then((displayFrame) => {
-    if (!claimDisplayApplication(sequence)) return
-    swapIntoDisplay(displayFrame.contentDocument!, entry.pages, entry.displayStyles)
-  })
+  getDisplayFrame(container)
+    .then((displayFrame) => {
+      if (!claimDisplayApplication(sequence)) return
+      swapIntoDisplay(displayFrame.contentDocument!, entry.pages, entry.displayStyles)
+    })
+    .finally(notifyMountPushSettled)
 }
 
 // Coalesces mounts so repaginate() never races itself; drops a call whose sequence is older than one already applied
@@ -546,7 +554,10 @@ function requestMount(
 ) {
   const state = getMountState()
 
-  if (sequence < state.lastApplied) return
+  if (sequence < state.lastApplied) {
+    notifyMountPushSettled()
+    return
+  }
   state.lastApplied = sequence
 
   const selectedSlug = getSelectedChapterStore().getSnapshot()
@@ -568,10 +579,14 @@ function requestMount(
   state.mountingSlug = targetSlug ?? selectedSlug
   queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
     state.mountingSlug = undefined
+    notifyMountPushSettled()
     // Drain past any queued items that went stale while this mount was in flight
     while (state.pendingQueue.length > 0) {
       const next = state.pendingQueue.shift()!
-      if (next.sequence < state.lastApplied) continue
+      if (next.sequence < state.lastApplied) {
+        notifyMountPushSettled()
+        continue
+      }
       requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
       break
     }

@@ -1,6 +1,7 @@
 declare global {
   interface Window {
     __SHELFMADE_CSS_RELOADS_HANDLED__?: number
+    __SHELFMADE_MOUNT_PUSHES_SETTLED__?: number
   }
 }
 
