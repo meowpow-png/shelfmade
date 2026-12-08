@@ -46,7 +46,10 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
 
   function createBook(title: string) {
     setCreating(true)
-    fetch('/books', { method: 'POST', body: title })
+    fetch('/books', {
+      method: 'POST',
+      body: title,
+    })
       .then((response) => response.json() as Promise<BookSummary>)
       .then(({ slug }) => {
         window.location.href = `${slug}.html`
@@ -76,7 +79,10 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
       current.map((book) => (book.slug === slug ? { ...book, title: trimmed } : book)),
     )
 
-    fetch(`/books/${slug}/title`, { method: 'PUT', body: trimmed })
+    fetch(`/books/${slug}/title`, {
+      method: 'PUT',
+      body: trimmed,
+    })
       .then((response) => response.json() as Promise<BookSummary>)
       .then(({ title: nextTitle }) => {
         window.__SHELFMADE_RENAME_RESPONSES_HANDLED__ =

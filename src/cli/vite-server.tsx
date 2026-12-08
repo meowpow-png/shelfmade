@@ -19,13 +19,13 @@ import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 
 import {
+  type ChapterOverride,
   readBookData,
   resolveBooksViaVite,
   withOrder,
   withOrderLock,
   withTitle,
   writeBookData,
-  type ChapterOverride,
 } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'

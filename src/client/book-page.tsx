@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, flushPendingSave, splitFrontmatter, type EditorChapter } from '@/client/Editor'
+import { Editor, type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
@@ -13,10 +13,12 @@ import '@/client/resolve-book'
 const debug = createDebug('shelfmade:preview-perf')
 
 interface Previewer {
-  preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
-  removeStyles(doc?: Document): unknown[]
   chunker: { removePages(): void; pages: { removeListeners(): void }[] }
   polisher: { inserted: HTMLStyleElement[] }
+
+  preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
+
+  removeStyles(doc?: Document): unknown[]
 }
 
 interface PreviewWindow extends Window {
@@ -261,6 +263,7 @@ let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheets: unknown[] | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
+
 interface QueuedMount {
   html: string | undefined
   sequence: number

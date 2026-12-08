@@ -14,14 +14,14 @@ import { type ViteDevServer } from 'vite'
 
 import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
-import { mergeComponentCss, type Book } from '@/engine/render'
+import { type Book, mergeComponentCss } from '@/engine/render'
 import {
-  loadBookConfig as loadBookConfigEsbuild,
-  loadBookConfigViaVite,
-  loadConfigViaVite,
   type Chapter,
   type Components,
   type LayoutProps,
+  loadBookConfig as loadBookConfigEsbuild,
+  loadBookConfigViaVite,
+  loadConfigViaVite,
   type LoadedBookConfig,
   type PageFormat,
   type ShelfmadeConfig,

@@ -53,7 +53,10 @@ export function init(root: string, link: boolean) {
 }
 
 function templateFiles() {
-  return readdirSync(TEMPLATE_DIR, { recursive: true, encoding: 'utf-8' })
+  return readdirSync(TEMPLATE_DIR, {
+    recursive: true,
+    encoding: 'utf-8',
+  })
     .filter((file) => statSync(join(TEMPLATE_DIR, file)).isFile())
     .sort()
 }
