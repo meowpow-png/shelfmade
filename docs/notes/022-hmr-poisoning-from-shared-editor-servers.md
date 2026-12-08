@@ -54,3 +54,11 @@ Ruled out:
 - Whole-book deletion as a live risk today, despite carrying the same theoretical mechanism, because that layer's tests were never sharing a server to begin with, for reasons unrelated to this investigation.
 
 Fix: searched the whole editor suite for every spec that deletes one or more chapters, found five, and gave each its own dedicated server instead of attempting a production-level fix to the reconciliation fixture. The dedicated-port helper functions were named for the reason each spec needs isolation, chapter deletion being one of three such reasons now documented in code, rather than left as an unexplained list of port numbers.
+
+## Follow-up: 2026-12-08
+
+Checked the open question on line 38: deleted a chapter via the app, raw-copied it back to the same path, then edited it. The dev server logged hmr update throughout, never page reload.
+
+Vite 8.3.8's own glob-import plugin already re-flags the importer module on any file create or delete, which explains the result; this isn't a newer fix, the version was pinned the same at the time of this note.
+
+No evidence this affects real users. Treating as closed.
