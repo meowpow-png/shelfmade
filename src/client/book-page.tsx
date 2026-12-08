@@ -12,9 +12,6 @@ import '@/client/resolve-book'
 
 const debug = createDebug('shelfmade:preview-perf')
 
-// Outlasts a save's own HMR echo, which reserves its sequence too late to compare fairly
-const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
-
 interface Previewer {
   preview(content: Node, stylesheets: unknown[], renderTo: HTMLElement): Promise<unknown>
   removeStyles(doc?: Document): unknown[]
@@ -32,6 +29,7 @@ declare global {
     __SHELFMADE_REMOUNT_DEBOUNCE_MS__: number
     __SHELFMADE_SAVE_DEBOUNCE_MS__: number
     __SHELFMADE_PREVIEW_DEBOUNCE_MS__: number
+    __SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
   }
 }
@@ -230,7 +228,11 @@ function scheduleMount(container: HTMLElement) {
   clearTimeout(hot.data.remountTimer)
   hot.data.remountTimer = setTimeout(() => {
     // Defers to a recent live edit instead of racing it
-    if (Date.now() - getPreviewBridge().getLastLivePushAt() < HMR_REMOUNT_SUPPRESS_WINDOW_MS) return
+    if (
+      Date.now() - getPreviewBridge().getLastLivePushAt() <
+      window.__SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__
+    )
+      return
     requestMount(container, undefined, getPreviewBridge().reserveSequence())
   }, window.__SHELFMADE_REMOUNT_DEBOUNCE_MS__)
 }

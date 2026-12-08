@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
+export const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
 const PACKAGE_ROOT = resolve(__dirname, '..')
 const BOOK_INTEGRATION_LOCK = 'book-integration'
 

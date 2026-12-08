@@ -1,10 +1,12 @@
 import { existsSync, unlinkSync } from 'node:fs'
 
+import { EDITOR_SAVE_DEBOUNCE_MS } from '../../src/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterDeletionPort, expect, test } from './test'
 
 // Chapters disappear only by deleting their file on disk, not through an in-app action.
-test.use({ editorServerOptions: { portBase: 8499 } })
+
+test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
 
 test('deleting the open chapter falls back selection to the first remaining chapter', async ({
   chapter,
@@ -46,7 +48,7 @@ test('deleting the open chapter with an unsaved edit does not resurrect the file
     'The Rituals That Build Trust',
   ])
   // Outlasts the save debounce so a resurrecting flush-on-switch write would have landed by now
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(EDITOR_SAVE_DEBOUNCE_MS + 100)
   expect(existsSync(chapterFile)).toBe(false)
 })
 

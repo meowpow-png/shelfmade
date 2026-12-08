@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 
 import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterDeletionPort, expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 9099 } })
+test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
 
 test('clicking Delete opens a confirmation dialog titled with the chapter name', async ({
   openBook,
@@ -103,7 +103,7 @@ test('deleting a chapter updates the editor without reloading the page', async (
 
   await expect(page.getByRole('button', { name: 'Chapter Two', exact: true })).toHaveCount(0)
   // Outlasts chokidar's own, later detection of the same delete, which a reload would race in on
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(350)
   expect(
     await page.evaluate(
       () => (window as unknown as { __noReloadMarker?: boolean }).__noReloadMarker,

@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 
+import {
+  HMR_REMOUNT_SUPPRESS_WINDOW_MS,
+  PREVIEW_REMOUNT_DEBOUNCE_MS,
+} from '../../src/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
-
-test.use({ editorServerOptions: { portBase: 9399 } })
 
 // Strips zero-width hyphenation markers pagedjs inserts between letters, which break toContain()
 function displayFrameText(page: Page): Promise<string> {
@@ -88,7 +90,7 @@ test('a preview response that resolves out of order never overwrites a newer one
   releaseFirst?.()
   await firstResponse
   // Without this wait the stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(200)
 
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerB')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerA')
@@ -125,14 +127,14 @@ test('stale responses are dropped even after another stale one was already rejec
   release[0]?.()
   await secondResponse
   // Without this wait a stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(200)
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerA')
 
   const thirdResponse = page.waitForResponse('**/books/field-notes/chapters/chapter-2/preview')
   release[1]?.()
   await thirdResponse
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(200)
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
   expect(await displayFrameText(page)).not.toContain('SequenceGuardMarkerB')
 })
@@ -170,7 +172,7 @@ test('a second push arriving mid-mount replaces a first one already coalesced, n
 
   await expect.poll(() => displayFrameText(page)).toContain('CoalesceMarkerD')
   // Without this wait a stale mount can land after the assertion, passing either way
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(200)
   expect(await displayFrameText(page)).toContain('CoalesceMarkerD')
   expect(await displayFrameText(page)).not.toContain('CoalesceMarkerC')
 })
@@ -196,7 +198,8 @@ test('the HMR-triggered remount defers to a recent live push instead of racing i
   // Confirms the save actually reached disk, so a real HMR trigger is what's being suppressed
   await expect.poll(() => readFileSync(chapterFile, 'utf-8')).toContain('HmrSuppressMarker')
 
-  await page.waitForTimeout(1500)
+  // Must outlast the suppress window plus the remount debounce
+  await page.waitForTimeout(HMR_REMOUNT_SUPPRESS_WINDOW_MS + PREVIEW_REMOUNT_DEBOUNCE_MS + 100)
   expect(previewBodyRequests).toBe(0)
 })
 

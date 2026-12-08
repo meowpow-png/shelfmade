@@ -1,8 +1,6 @@
 import { expect, test } from './test'
 import { displayFrameText, replaceContent } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10399 } })
-
 test('switching chapters before the preview debounce fires still shows the edit on reselect', async ({
   openBook,
   page,

@@ -4,8 +4,6 @@ import { join } from 'node:path'
 import { expect, test } from './test'
 import { displayFrameText } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10799 } })
-
 function displayFrame(page: Parameters<typeof displayFrameText>[0]) {
   return page.frames().find((candidate) => candidate.url().includes('-display-frame'))!
 }

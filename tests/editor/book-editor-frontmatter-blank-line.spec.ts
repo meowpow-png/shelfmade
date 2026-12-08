@@ -1,7 +1,5 @@
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 10599 } })
-
 test('the conventional blank line after frontmatter is not shown or editable in the body', async ({
   openBook,
   page,

@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
-import { expect, test } from './test'
+import { RUNTIME_ASSET_RELOAD_DEBOUNCE_MS } from '../../src/cli/vite-server'
+import { expect, runtimeOverridePort, test } from './test'
 
 function runtimeProbeDir(sandbox: { root: string }): string {
   const dir = join(sandbox.root, '__runtime_probe__')
@@ -27,7 +28,7 @@ function countFullReloads(sent: unknown[]): number {
 }
 
 test.use({
-  editorServerOptions: { portBase: 9199, runtimeDir: runtimeProbeDir },
+  editorServerOptions: { portBase: runtimeOverridePort(), runtimeDir: runtimeProbeDir },
 })
 
 test('opens the book with an isolated runtime directory', async ({ openBook, page }) => {
@@ -56,7 +57,9 @@ test('a burst of changes only reloads once', async ({ editorServer, sandbox }) =
       editorServer.server.watcher.emit('all', 'change', probePath)
     }
 
-    await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+    await new Promise((resolveWait) =>
+      setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
+    )
   } finally {
     restore()
   }
@@ -75,7 +78,9 @@ test('a change outside the runtime directory does not trigger a full reload', as
     const chapterPath = join(sandbox.root, 'books', 'field-notes', 'content', 'chapter-1.mdx')
     editorServer.server.watcher.emit('all', 'change', chapterPath)
 
-    await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+    await new Promise((resolveWait) =>
+      setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
+    )
   } finally {
     restore()
   }

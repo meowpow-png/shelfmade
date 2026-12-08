@@ -38,10 +38,13 @@ const debug = createDebug('shelfmade:preview-perf')
 
 // Collapses a burst of module-invalidation events
 // into one remount; only matters for external edits
-const PREVIEW_REMOUNT_DEBOUNCE_MS = 200
+export const PREVIEW_REMOUNT_DEBOUNCE_MS = 200
+
+// Outlasts a save's own HMR echo, which reserves its sequence too late to compare fairly
+export const HMR_REMOUNT_SUPPRESS_WINDOW_MS = 1000
 
 // Batches keystrokes before saving to disk; not book-project configurable
-const EDITOR_SAVE_DEBOUNCE_MS = 200
+export const EDITOR_SAVE_DEBOUNCE_MS = 200
 
 // Batches keystrokes before pushing to the preview; not book-project configurable
 // Floor is ~50ms: pushPreview responses aren't sequenced,
@@ -63,7 +66,7 @@ function installUnlinkSuppression(server: ViteDevServer) {
 }
 
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
-const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
+export const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
 
 // Outside Vite's module graph (shelfmade/:assetPath), so it never auto-reloads these
 // runtimeDir is overridden only in tests, to avoid watching the real dist/runtime
@@ -1019,6 +1022,7 @@ async function serveBookPage(server: ViteDevServer, root: string, slug: string, 
     __SHELFMADE_DEBOUNCE_MS__: String(PREVIEW_REMOUNT_DEBOUNCE_MS),
     __SHELFMADE_EDITOR_SAVE_DEBOUNCE_MS__: String(EDITOR_SAVE_DEBOUNCE_MS),
     __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__: String(EDITOR_PREVIEW_DEBOUNCE_MS),
+    __SHELFMADE_HMR_SUPPRESS_MS__: String(HMR_REMOUNT_SUPPRESS_WINDOW_MS),
     __SHELFMADE_DEBUG_JSON__: JSON.stringify(process.env.DEBUG ?? ''),
     __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/book-page.tsx')}`,
   })

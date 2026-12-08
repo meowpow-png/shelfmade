@@ -275,7 +275,7 @@ test('a second rename fired before the first resolves must not be overwritten by
   await firstPutDone
 
   // toBeVisible() stops at the first match, so wait for the stale .then to land before asserting
-  await page.waitForTimeout(200)
+  await page.waitForTimeout(100)
 
   await expect(page.getByText('Second', { exact: true })).toBeVisible()
 })

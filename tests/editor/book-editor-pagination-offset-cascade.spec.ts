@@ -6,8 +6,6 @@ import {
   replaceContent,
 } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 9599 } })
-
 const LONG_PADDING = Array(120).fill('A padding sentence added to force extra pages. ').join('')
 
 test('an edit that changes a chapter’s page count shifts every later chapter’s offset by that delta', async ({
