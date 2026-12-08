@@ -57,9 +57,9 @@ test('a burst of changes only reloads once', async ({ editorServer, sandbox }) =
       editorServer.server.watcher.emit('all', 'change', probePath)
     }
 
-    await new Promise((resolveWait) =>
-      setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
-    )
+    await expect.poll(() => countFullReloads(sent) > 0).toBe(true)
+    // Confirms no second reload follows within the debounce window
+    await new Promise((resolveWait) => setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS))
   } finally {
     restore()
   }
