@@ -33,7 +33,14 @@ declare global {
     __SHELFMADE_CHAPTERS__: EditorChapter[]
     __SHELFMADE_CSS_RELOADS_HANDLED__?: number
     __SHELFMADE_MOUNT_PUSHES_SETTLED__?: number
+    __SHELFMADE_CHAPTER_REPAGINATIONS__?: Record<string, number>
   }
+}
+
+// Lets a test wait for "this chapter was repaginated" instead of polling display text
+function notifyChapterRepaginated(slug: string) {
+  const counts = (window.__SHELFMADE_CHAPTER_REPAGINATIONS__ ??= {})
+  counts[slug] = (counts[slug] ?? 0) + 1
 }
 
 // Counts each requestMount call once its fate (applied or dropped as stale) is final
@@ -342,6 +349,7 @@ function cacheChapterPagination(
   getPaginationCache().set(slug, { pages, displayStyles, pageCount })
   const resolved = computeWin.getComputedStyle(pages).counterReset
   pages.style.setProperty('counter-reset', withPageOffset(resolved, computeChapterOffset(slug)))
+  notifyChapterRepaginated(slug)
 }
 
 // A pure arithmetic pass: no chapter is re-paginated, only its cached container's offset is patched

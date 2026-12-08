@@ -27,6 +27,11 @@ export async function getOwnPageCount(page: Page): Promise<number> {
   return match ? Number(match[1]) : NaN
 }
 
+// Counts cacheChapterPagination() writes for a slug, an event to wait on instead of display text
+export function chapterRepaginationCount(page: Page, slug: string): Promise<number> {
+  return page.evaluate((s) => window.__SHELFMADE_CHAPTER_REPAGINATIONS__?.[s] ?? 0, slug)
+}
+
 // Replaces the whole chapter body, unlike typeInContent's prepend, so edits are mutually exclusive
 export async function replaceContent(page: Page, text: string) {
   await page.locator('.cm-content').click()

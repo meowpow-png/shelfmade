@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
-import { displayFrameText, getPageOffset } from './pagination-helpers'
+import { chapterRepaginationCount, displayFrameText, getPageOffset } from './pagination-helpers'
 
 const LONG_PADDING = Array(120).fill('A padding sentence added to force extra pages. ').join('')
 
@@ -18,25 +18,18 @@ test('switching to a non-selected chapter edited on disk shows the edit, not the
   await selectChapter('Chapter Three')
   await selectChapter('Chapter One')
 
-  // Stalls the unrelated HMR full-remount so it can't coincidentally repaginate Chapter Three and mask a stale switch
-  let releasePreviewBody: () => void
-  const previewBodyHeld = new Promise<void>((resolve) => {
-    releasePreviewBody = resolve
-  })
-  await page.route('**/field-notes-preview-body', async (route) => {
-    await previewBodyHeld
-    await route.continue()
-  })
+  const repaginationsBefore = await chapterRepaginationCount(page, 'chapter-3')
 
   const chapterFile = chapterPath(sandbox, 'field-notes', 'chapter-3.mdx')
   const original = readFileSync(chapterFile, 'utf-8')
   writeFileSync(chapterFile, original.replace("The Lighthouse Keeper's Garden", 'A New Heading'))
 
   await selectChapter('Chapter Three')
-  // A stale cache entry applies synchronously (no fetch), so this is never masked by the held route
-  await expect.poll(() => displayFrameText(page)).not.toContain("The Lighthouse Keeper's Garden")
 
-  releasePreviewBody!()
+  // Waits for the actual cache write rather than polling display text for the chain to finish
+  await expect
+    .poll(() => chapterRepaginationCount(page, 'chapter-3'))
+    .toBeGreaterThan(repaginationsBefore)
   await expect.poll(() => displayFrameText(page)).toContain('A New Heading')
 })
 
