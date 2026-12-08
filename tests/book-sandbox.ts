@@ -1,4 +1,13 @@
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  watch,
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '../src/engine/books'
@@ -6,6 +15,7 @@ import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '../src/engine/books'
 export const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
 const PACKAGE_ROOT = resolve(__dirname, '..')
 const BOOK_INTEGRATION_LOCK = 'book-integration'
+const STALE_CHECK_INTERVAL_MS = 1_000
 
 // Must live under the repo root because react/react-dom/etc.
 // are hoisted at /workspace/node_modules, and Node's resolution
@@ -56,6 +66,29 @@ export function waitForOrderLockRetry(contentDir: string): Promise<void> {
   })
 }
 
+// Resolves on the next rename event for `name` under LOCKS_DIR, or after
+// STALE_CHECK_INTERVAL_MS, whichever comes first
+function waitForLockRelease(name: string): Promise<void> {
+  return new Promise((resolveWait) => {
+    let watcher: ReturnType<typeof watch> | undefined
+    const timer = setTimeout(() => {
+      watcher?.close()
+      resolveWait()
+    }, STALE_CHECK_INTERVAL_MS)
+
+    try {
+      watcher = watch(LOCKS_DIR, (_event, filename) => {
+        if (filename !== name) return
+        clearTimeout(timer)
+        watcher?.close()
+        resolveWait()
+      })
+    } catch {
+      // LOCKS_DIR missing - the backstop timer will still resolve us
+    }
+  })
+}
+
 // Cross-process mutex via atomic mkdir
 async function acquireLock(name: string, timeoutMs = 120_000): Promise<() => void> {
   mkdirSync(LOCKS_DIR, { recursive: true })
@@ -78,7 +111,7 @@ async function acquireLock(name: string, timeoutMs = 120_000): Promise<() => voi
       }
 
       if (Date.now() - start > timeoutMs) throw new Error(`Timed out acquiring lock: ${name}`)
-      await new Promise((r) => setTimeout(r, 100))
+      await waitForLockRelease(name)
     }
   }
 }
