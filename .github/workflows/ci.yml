@@ -223,6 +223,9 @@ jobs:
         continue-on-error: true
         run: npm run knip
 
+      - name: Install sample book dependencies
+        run: npm run example:install
+
       - name: Run example book type checking
         id: typecheck_examples
         continue-on-error: true
