@@ -4,9 +4,6 @@ import { withOrder } from '../../src/engine/books'
 import { chapterPath, type BookSandbox } from '../book-sandbox'
 import { dedicatedPort, expect, test } from './test'
 
-// Tests share a mutable worker sandbox and must run in declaration order.
-test.describe.configure({ mode: 'serial' })
-
 function seedFieldNoteOrders(sandbox: BookSandbox) {
   for (const [index, file] of ['chapter-1.mdx', 'chapter-2.mdx', 'chapter-3.mdx'].entries()) {
     const path = chapterPath(sandbox, 'field-notes', file)

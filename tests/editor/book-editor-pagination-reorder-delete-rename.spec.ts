@@ -14,7 +14,6 @@ function resetFieldNotes(sandbox: BookSandbox) {
   }
 }
 
-test.describe.configure({ mode: 'serial' })
 test.use({ editorServerOptions: { portBase: 9799 } })
 test.beforeEach(async ({ sandbox }) => resetFieldNotes(sandbox))
 

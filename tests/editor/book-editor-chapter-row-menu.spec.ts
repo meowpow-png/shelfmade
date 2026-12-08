@@ -3,9 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { chapterPath, type BookSandbox } from '../book-sandbox'
 import { expect, test } from './test'
 
-// Tests share a mutable worker sandbox and must run in declaration order.
-test.describe.configure({ mode: 'serial' })
-
 function resetChapterTitle(sandbox: BookSandbox, file: string, title: string) {
   const path = chapterPath(sandbox, 'field-notes', file)
   writeFileSync(path, readFileSync(path, 'utf-8').replace(/title: ".*"/, `title: "${title}"`))
