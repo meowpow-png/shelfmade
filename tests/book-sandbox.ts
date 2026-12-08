@@ -6,6 +6,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   watch,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -15,13 +16,18 @@ import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '../src/engine/books'
 export const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
 const PACKAGE_ROOT = resolve(__dirname, '..')
 const BOOK_INTEGRATION_LOCK = 'book-integration'
-const STALE_CHECK_INTERVAL_MS = 1_000
+export const STALE_CHECK_INTERVAL_MS = 1_000
+
+// The holder touches the lock's mtime on this cadence while it's held
+const HEARTBEAT_INTERVAL_MS = 1_000
+// Missing this many heartbeats in a row means the holder is gone, not just slow
+export const STALE_THRESHOLD_MS = HEARTBEAT_INTERVAL_MS * 3
 
 // Must live under the repo root because react/react-dom/etc.
 // are hoisted at /workspace/node_modules, and Node's resolution
 // only finds them by walking up from a sandbox nested under there
 const SANDBOXES_DIR = resolve(__dirname, '.sandboxes')
-const LOCKS_DIR = resolve(SANDBOXES_DIR, '.locks')
+export const LOCKS_DIR = resolve(SANDBOXES_DIR, '.locks')
 
 export interface BookSandbox {
   root: string
@@ -90,7 +96,11 @@ function waitForLockRelease(name: string): Promise<void> {
 }
 
 // Cross-process mutex via atomic mkdir
-async function acquireLock(name: string, timeoutMs = 120_000): Promise<() => void> {
+export async function acquireLock(
+  name: string,
+  timeoutMs = 120_000,
+  heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS,
+): Promise<() => void> {
   mkdirSync(LOCKS_DIR, { recursive: true })
   const lockPath = join(LOCKS_DIR, name)
   const start = Date.now()
@@ -98,13 +108,12 @@ async function acquireLock(name: string, timeoutMs = 120_000): Promise<() => voi
   while (true) {
     try {
       mkdirSync(lockPath)
-      return () => rmSync(lockPath, { recursive: true, force: true })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
 
-      // Reclaim a lock abandoned by a killed process rather than waiting out the timeout
+      // Reclaim a lock whose holder stopped heartbeating, rather than waiting out the full timeout
       try {
-        if (Date.now() - statSync(lockPath).mtimeMs > timeoutMs)
+        if (Date.now() - statSync(lockPath).mtimeMs > STALE_THRESHOLD_MS)
           rmSync(lockPath, { recursive: true })
       } catch {
         // Lock was removed concurrently - fine, just retry
@@ -112,6 +121,22 @@ async function acquireLock(name: string, timeoutMs = 120_000): Promise<() => voi
 
       if (Date.now() - start > timeoutMs) throw new Error(`Timed out acquiring lock: ${name}`)
       await waitForLockRelease(name)
+      continue
+    }
+
+    // unref so a missed release can't itself keep the process alive
+    const heartbeat = setInterval(() => {
+      try {
+        const now = new Date()
+        utimesSync(lockPath, now, now)
+      } catch {
+        // release() already removed this directory
+      }
+    }, heartbeatIntervalMs).unref()
+
+    return () => {
+      clearInterval(heartbeat)
+      rmSync(lockPath, { recursive: true, force: true })
     }
   }
 }
