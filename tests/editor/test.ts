@@ -17,6 +17,13 @@ interface EditorServer {
   server: ViteDevServer
 }
 
+let nextDedicatedPort = 8200
+
+// Each dedicated server needs a port distinct from the shared default and from every other dedicated server
+export function dedicatedPort(): number {
+  return (nextDedicatedPort += 1)
+}
+
 type OpenBook = (slug: string) => Promise<void>
 type Chapter = (title: string) => Locator
 type SelectChapter = (title: string) => Promise<void>
