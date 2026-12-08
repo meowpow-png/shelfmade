@@ -109,6 +109,9 @@ async function restoreDir(
   }
 }
 
+// Books opened since the last reset; only these could have been left dirty by the previous test
+const touchedBooks = new Set<string>()
+
 // A raw unlink can race the next test's navigation before Vite's watcher notices; the delete route avoids that
 async function reconcileBook(
   bookSlug: string,
@@ -176,8 +179,10 @@ export const test = base.extend<EditorFixtures, EditorWorkerFixtures>({
     async ({ editorBaseURL, editorServerOptions, request, sandbox }, provide) => {
       // Files with their own prepareSandbox manage their own non-pristine baseline
       if (!editorServerOptions.prepareSandbox) {
-        for (const bookSlug of readdirSync(join(SAMPLE_BOOK, 'books')))
+        // Only the books the previous test actually opened could have been left dirty
+        for (const bookSlug of touchedBooks)
           await reconcileBook(bookSlug, sandbox, editorBaseURL, request)
+        touchedBooks.clear()
         await restoreDir(join(SAMPLE_BOOK, 'components'), join(sandbox.root, 'components'))
       }
       await provide()
@@ -186,6 +191,7 @@ export const test = base.extend<EditorFixtures, EditorWorkerFixtures>({
   ],
   openBook: async ({ editorBaseURL, page }, provide) => {
     await provide(async (slug) => {
+      touchedBooks.add(slug)
       await page.goto(`${editorBaseURL}/${slug}.html`)
       await page.waitForFunction(
         () => document.getElementById('book-root')?.style.visibility === '',
