@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
 import { RUNTIME_ASSET_RELOAD_DEBOUNCE_MS } from '../../src/cli/vite-server'
-import { dedicatedPort, expect, test } from './test'
+import { expect, runtimeOverridePort, test } from './test'
 
 function runtimeProbeDir(sandbox: { root: string }): string {
   const dir = join(sandbox.root, '__runtime_probe__')
@@ -28,7 +28,7 @@ function countFullReloads(sent: unknown[]): number {
 }
 
 test.use({
-  editorServerOptions: { portBase: dedicatedPort(), runtimeDir: runtimeProbeDir },
+  editorServerOptions: { portBase: runtimeOverridePort(), runtimeDir: runtimeProbeDir },
 })
 
 test('opens the book with an isolated runtime directory', async ({ openBook, page }) => {

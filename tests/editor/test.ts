@@ -33,12 +33,22 @@ interface EditorServer {
 let nextDedicatedPort = 8200
 
 // Each dedicated server needs a port distinct from the shared default and from every other dedicated server
-export function dedicatedPort(): number {
+function dedicatedPort(): number {
   return (nextDedicatedPort += 1)
 }
 
 // Deleting a chapter permanently breaks HMR for that path on whichever server runs it
 export function chapterDeletionPort(): number {
+  return dedicatedPort()
+}
+
+// Its non-pristine baseline must not leak into specs sharing the default server
+export function customBaselinePort(): number {
+  return dedicatedPort()
+}
+
+// Its custom runtimeDir changes what the server itself watches
+export function runtimeOverridePort(): number {
   return dedicatedPort()
 }
 

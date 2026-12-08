@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 import { withOrder } from '../../src/engine/books'
 import { chapterPath, type BookSandbox } from '../book-sandbox'
-import { dedicatedPort, expect, test } from './test'
+import { customBaselinePort, expect, test } from './test'
 
 function seedFieldNoteOrders(sandbox: BookSandbox) {
   for (const [index, file] of ['chapter-1.mdx', 'chapter-2.mdx', 'chapter-3.mdx'].entries()) {
@@ -12,7 +12,7 @@ function seedFieldNoteOrders(sandbox: BookSandbox) {
 }
 
 test.use({
-  editorServerOptions: { portBase: dedicatedPort(), prepareSandbox: seedFieldNoteOrders },
+  editorServerOptions: { portBase: customBaselinePort(), prepareSandbox: seedFieldNoteOrders },
 })
 
 // Each test needs the same baseline despite sharing a worker sandbox.
