@@ -204,7 +204,7 @@ export const test = base.extend<BookFixtures>({
     { timeout: 180_000 },
   ],
   booksPageServer: [
-    async ({ request }, provide, testInfo) => {
+    async ({ page, request }, provide, testInfo) => {
       const releaseLock = await acquireBookIntegrationLock()
       const sandbox = createBookSandbox()
       const port = 9199 + testInfo.workerIndex
@@ -221,6 +221,9 @@ export const test = base.extend<BookFixtures>({
             sandbox,
           })
         } finally {
+          // Navigate away first so the page's HMR client can't
+          // trigger a reload request against the server while it's closing
+          await page.goto('about:blank')
           await server.close()
         }
       } finally {
