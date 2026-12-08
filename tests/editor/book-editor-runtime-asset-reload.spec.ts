@@ -78,6 +78,7 @@ test('a change outside the runtime directory does not trigger a full reload', as
     const chapterPath = join(sandbox.root, 'books', 'field-notes', 'content', 'chapter-1.mdx')
     editorServer.server.watcher.emit('all', 'change', chapterPath)
 
+    // No positive signal to await: outlasts the debounce window to confirm a reload never fires
     await new Promise((resolveWait) =>
       setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
     )

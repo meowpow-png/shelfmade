@@ -29,6 +29,7 @@ test('switching through every chapter after cold load does not crash from a stal
   await selectChapter('Chapter Three')
   await selectChapter('Chapter One')
 
+  // Lets any resize-observer callback pagedjs queued during the chapter switches fire
   await page.waitForTimeout(300)
 
   expect(pageErrors).toEqual([])
