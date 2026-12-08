@@ -1,3 +1,9 @@
+---
+area: {{live-preview|dev-server|editor-ui|chapters|tests}}
+tags:
+  - {{free-form topic/module label}}
+---
+
 # Note: {{title}}
 
 ## Context

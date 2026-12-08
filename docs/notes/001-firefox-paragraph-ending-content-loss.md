@@ -1,3 +1,12 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - firefox
+  - overflow
+  - client
+---
+
 # Note: Firefox paragraph-ending content loss
 
 ## Context

@@ -1,3 +1,13 @@
+---
+area: tests
+tags:
+  - vite
+  - hmr
+  - glob
+  - flakiness
+  - playwright
+---
+
 # Note: HMR poisoning from shared editor servers
 
 ## Context

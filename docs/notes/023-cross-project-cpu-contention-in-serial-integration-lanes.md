@@ -1,3 +1,12 @@
+---
+area: tests
+tags:
+  - ci
+  - playwright
+  - contention
+  - flakiness
+---
+
 # Note: Cross-project CPU contention in serial integration lanes
 
 ## Context

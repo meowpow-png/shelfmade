@@ -1,3 +1,12 @@
+---
+area: editor-ui
+tags:
+  - focus
+  - react
+  - dom-events
+  - client
+---
+
 # Note: Disabled button steals focus on mousedown before click
 
 ## Context

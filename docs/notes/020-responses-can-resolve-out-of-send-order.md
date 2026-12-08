@@ -1,3 +1,12 @@
+---
+area: live-preview
+tags:
+  - race
+  - async-ordering
+  - hmr
+  - client
+---
+
 # Note: Responses can resolve out of send order
 
 ## Context

@@ -1,3 +1,11 @@
+---
+area: editor-ui
+tags:
+  - codemirror
+  - lezer
+  - syntax-highlighting
+---
+
 # Note: lezer tags dont predict CM6 span merging
 
 ## Context

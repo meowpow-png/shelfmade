@@ -1,3 +1,13 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - react
+  - race
+  - hmr
+  - client
+---
+
 # Note: Mount pipeline blank page race
 
 ## Context

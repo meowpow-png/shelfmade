@@ -1,3 +1,12 @@
+---
+area: dev-server
+tags:
+  - vite
+  - hmr
+  - glob
+  - chapters
+---
+
 # Note: Vite full reload on reused chapter path
 
 ## Context

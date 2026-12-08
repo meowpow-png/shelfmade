@@ -1,3 +1,11 @@
+---
+area: chapters
+tags:
+  - vite
+  - hmr
+  - watcher
+---
+
 # Note: Chapter delete second unlink reload
 
 ## Context

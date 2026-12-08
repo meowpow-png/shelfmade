@@ -1,3 +1,13 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - firefox
+  - raf
+  - client
+  - iframe
+---
+
 # Note: Firefox rAF throttling pagination stall
 
 ## Context

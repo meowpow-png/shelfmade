@@ -1,3 +1,11 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - pagination
+  - caching
+---
+
 # Note: Pagedjs state is scoped per Previewer instance
 
 ## Context

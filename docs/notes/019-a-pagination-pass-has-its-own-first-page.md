@@ -1,3 +1,11 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - css
+  - pagination
+---
+
 # Note: A pagination pass has its own first page
 
 ## Context
