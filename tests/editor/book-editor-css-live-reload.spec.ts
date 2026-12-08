@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { PREVIEW_REMOUNT_DEBOUNCE_MS } from '../../src/cli/vite-server'
 import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
 
@@ -118,7 +119,7 @@ test('a CSS edit to another book is ignored', async ({ openBook, page, sandbox }
   const original = readFileSync(cssFile, 'utf-8')
   writeFileSync(cssFile, original.replace('#c2653f', '#123456'))
 
-  // No positive signal to await, so give the 200ms remount debounce a margin to (not) fire
-  await page.waitForTimeout(400)
+  // No positive signal to await, so give the remount debounce a margin to (not) fire
+  await page.waitForTimeout(PREVIEW_REMOUNT_DEBOUNCE_MS * 2)
   expect(await computeFrameWasReset(page)).toBe(false)
 })

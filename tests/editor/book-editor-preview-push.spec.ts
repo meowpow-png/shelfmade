@@ -1,6 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 
+import {
+  HMR_REMOUNT_SUPPRESS_WINDOW_MS,
+  PREVIEW_REMOUNT_DEBOUNCE_MS,
+} from '../../src/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 
@@ -196,8 +200,8 @@ test('the HMR-triggered remount defers to a recent live push instead of racing i
   // Confirms the save actually reached disk, so a real HMR trigger is what's being suppressed
   await expect.poll(() => readFileSync(chapterFile, 'utf-8')).toContain('HmrSuppressMarker')
 
-  // Must outlast the 1000ms suppress window plus the 200ms remount debounce
-  await page.waitForTimeout(1300)
+  // Must outlast the suppress window plus the remount debounce
+  await page.waitForTimeout(HMR_REMOUNT_SUPPRESS_WINDOW_MS + PREVIEW_REMOUNT_DEBOUNCE_MS + 100)
   expect(previewBodyRequests).toBe(0)
 })
 
