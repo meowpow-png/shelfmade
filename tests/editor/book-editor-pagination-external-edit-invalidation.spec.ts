@@ -4,8 +4,6 @@ import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10199 } })
-
 const LONG_PADDING = Array(120).fill('A padding sentence added to force extra pages. ').join('')
 
 test('switching to a non-selected chapter edited on disk shows the edit, not the stale cache', async ({

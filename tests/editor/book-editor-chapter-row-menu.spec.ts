@@ -8,8 +8,6 @@ function resetChapterTitle(sandbox: BookSandbox, file: string, title: string) {
   writeFileSync(path, readFileSync(path, 'utf-8').replace(/title: ".*"/, `title: "${title}"`))
 }
 
-test.use({ editorServerOptions: { portBase: 8599 } })
-
 // Each test needs the same baseline despite sharing a worker sandbox.
 test.beforeEach(async ({ sandbox }) => {
   resetChapterTitle(sandbox, 'chapter-1.mdx', 'Chapter One')

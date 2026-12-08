@@ -8,8 +8,6 @@ import {
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 9399 } })
-
 // Strips zero-width hyphenation markers pagedjs inserts between letters, which break toContain()
 function displayFrameText(page: Page): Promise<string> {
   const frame = page.frames().find((candidate) => candidate.url().includes('-display-frame'))!

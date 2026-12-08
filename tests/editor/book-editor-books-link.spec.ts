@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 8899 } })
-
 test('the Books breadcrumb link navigates back to the books index', async ({ openBook, page }) => {
   await openBook('field-notes')
 

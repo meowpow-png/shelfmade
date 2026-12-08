@@ -3,8 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 8299 } })
-
 test('an external edit to a clean chapter shows the banner and leaves the pane untouched', async ({
   chapter,
   openBook,

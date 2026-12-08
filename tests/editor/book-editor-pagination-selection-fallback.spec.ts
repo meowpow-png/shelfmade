@@ -4,7 +4,6 @@ import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 9999 } })
 
 test('deleting the open chapter falls back the preview to the new first chapter, not a blank/stale one', async ({
   chapter,

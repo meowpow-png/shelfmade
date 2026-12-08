@@ -1,7 +1,5 @@
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 8199 } })
-
 test('a book stylesheet does not leak into the editor chrome', async ({ openBook, page }) => {
   await openBook('field-notes')
 

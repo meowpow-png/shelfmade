@@ -4,8 +4,6 @@ import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 import { displayFrameText, replaceContent } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10299 } })
-
 test('switching chapters while an edit preview push is still in flight still shows the edit on reselect', async ({
   openBook,
   page,

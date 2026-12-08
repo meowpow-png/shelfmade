@@ -1,7 +1,5 @@
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 9299 } })
-
 test('cold-load pagination waits out a slow-loading image instead of racing its layout pass', async ({
   openBook,
   page,

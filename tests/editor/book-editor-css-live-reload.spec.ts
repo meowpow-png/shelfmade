@@ -5,8 +5,6 @@ import { PREVIEW_REMOUNT_DEBOUNCE_MS } from '../../src/cli/vite-server'
 import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10699 } })
-
 function displayFrame(page: Parameters<typeof displayFrameText>[0]) {
   return page.frames().find((candidate) => candidate.url().includes('-display-frame'))!
 }

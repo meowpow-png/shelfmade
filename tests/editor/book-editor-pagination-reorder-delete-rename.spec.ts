@@ -14,7 +14,6 @@ function resetFieldNotes(sandbox: BookSandbox) {
   }
 }
 
-test.use({ editorServerOptions: { portBase: 9799 } })
 test.beforeEach(async ({ sandbox }) => resetFieldNotes(sandbox))
 
 test('reordering a chapter recomputes every offset to match the new order', async ({

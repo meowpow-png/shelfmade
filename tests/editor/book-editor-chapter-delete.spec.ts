@@ -5,7 +5,6 @@ import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 
 // Chapters disappear only by deleting their file on disk, not through an in-app action.
-test.use({ editorServerOptions: { portBase: 8499 } })
 
 test('deleting the open chapter falls back selection to the first remaining chapter', async ({
   chapter,

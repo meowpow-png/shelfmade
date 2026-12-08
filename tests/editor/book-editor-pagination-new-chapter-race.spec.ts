@@ -1,8 +1,6 @@
 import { expect, test } from './test'
 import { displayFrameText } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 9699 } })
-
 test('selecting a brand-new chapter before its background pagination finishes never crashes, and self-corrects once it lands', async ({
   chapter,
   openBook,

@@ -4,7 +4,6 @@ import { expect, test } from './test'
 
 // Tall enough that CM6 doesn't virtualize chapter lines out of the DOM
 test.use({ viewport: { width: 1280, height: 4000 } })
-test.use({ editorServerOptions: { portBase: 8399 } })
 
 async function clickedLine(page: Page) {
   return page.evaluate(() => {

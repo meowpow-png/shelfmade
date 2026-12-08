@@ -2,8 +2,6 @@ import { join } from 'node:path'
 
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 8699 } })
-
 interface TestChapter {
   slug: string
   title: string

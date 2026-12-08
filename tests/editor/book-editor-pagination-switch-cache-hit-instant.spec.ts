@@ -1,8 +1,6 @@
 import { expect, test } from './test'
 import { displayFrameText } from './pagination-helpers'
 
-test.use({ editorServerOptions: { portBase: 10099 } })
-
 test('switching to an already-cached chapter is not blocked behind an unrelated in-flight compute pass', async ({
   openBook,
   page,

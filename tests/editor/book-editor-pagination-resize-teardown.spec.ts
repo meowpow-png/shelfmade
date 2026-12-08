@@ -1,7 +1,5 @@
 import { expect, test } from './test'
 
-test.use({ editorServerOptions: { portBase: 9499 } })
-
 test('cold-load pre-pagination of every chapter does not crash from a stale resize-observer callback', async ({
   openBook,
   page,
