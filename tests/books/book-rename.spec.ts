@@ -274,8 +274,10 @@ test('a second rename fired before the first resolves must not be overwritten by
   releaseFirstPut!()
   await firstPutDone
 
-  // toBeVisible() stops at the first match, so wait for the stale .then to land before asserting
-  await page.waitForTimeout(100)
+  // toBeVisible() stops at the first match, so wait for the stale .then to land and be dropped
+  await expect
+    .poll(() => page.evaluate(() => window.__SHELFMADE_RENAME_RESPONSES_HANDLED__))
+    .toBe(2)
 
   await expect(page.getByText('Second', { exact: true })).toBeVisible()
 })

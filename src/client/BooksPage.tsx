@@ -10,6 +10,12 @@ export interface BookSummary {
   title: string
 }
 
+declare global {
+  interface Window {
+    __SHELFMADE_RENAME_RESPONSES_HANDLED__?: number
+  }
+}
+
 interface BooksPageProps {
   books: BookSummary[]
 }
@@ -72,11 +78,13 @@ export function BooksPage({ books: initialBooks }: BooksPageProps) {
 
     fetch(`/books/${slug}/title`, { method: 'PUT', body: trimmed })
       .then((response) => response.json() as Promise<BookSummary>)
-      .then(({ title: nextTitle }) =>
+      .then(({ title: nextTitle }) => {
+        window.__SHELFMADE_RENAME_RESPONSES_HANDLED__ =
+          (window.__SHELFMADE_RENAME_RESPONSES_HANDLED__ ?? 0) + 1
         applyRenamedBooks(sequence, (current) =>
           current.map((book) => (book.slug === slug ? { ...book, title: nextTitle } : book)),
-        ),
-      )
+        )
+      })
       .catch((error: unknown) => {
         console.error(`Failed to rename book "${slug}":`, error)
         if (previousTitle === undefined) return
