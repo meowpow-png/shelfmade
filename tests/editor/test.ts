@@ -1,8 +1,21 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { type ViteDevServer } from 'vite'
 
 import { startViteServer } from '../../src/cli/vite-server'
-import { acquireBookIntegrationLock, createBookSandbox, type BookSandbox } from '../book-sandbox'
+import {
+  acquireBookIntegrationLock,
+  createBookSandbox,
+  SAMPLE_BOOK,
+  type BookSandbox,
+} from '../book-sandbox'
 
 interface EditorServerOptions {
   portBase: number
@@ -32,8 +45,72 @@ type TypeInContent = (scope: Locator | Page, text: string) => Promise<void>
 interface EditorFixtures {
   chapter: Chapter
   openBook: OpenBook
+  resetSandbox: void
   selectChapter: SelectChapter
   typeInContent: TypeInContent
+}
+
+function listFiles(dir: string, base = dir): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name)
+    return entry.isDirectory() ? listFiles(full, base) : [relative(base, full)]
+  })
+}
+
+// Restores modified/missing files from pristine, and removes extras via onExtra (default: raw delete)
+async function restoreDir(
+  pristineDir: string,
+  actualDir: string,
+  onExtra: (file: string) => void | Promise<void> = (file) => rmSync(join(actualDir, file)),
+) {
+  const pristineFiles = new Set(listFiles(pristineDir))
+  const actualFiles = listFiles(actualDir)
+
+  for (const file of actualFiles) {
+    if (!pristineFiles.has(file)) await onExtra(file)
+  }
+
+  for (const file of pristineFiles) {
+    const pristinePath = join(pristineDir, file)
+    const actualPath = join(actualDir, file)
+    if (!existsSync(actualPath) || !readFileSync(actualPath).equals(readFileSync(pristinePath)))
+      cpSync(pristinePath, actualPath)
+  }
+
+  // Confirms onExtra and the restore above actually landed, rather than trusting them silently
+  const stillExtra = listFiles(actualDir).filter((file) => !pristineFiles.has(file))
+  const stillMismatched = [...pristineFiles].filter((file) => {
+    const actualPath = join(actualDir, file)
+    return (
+      !existsSync(actualPath) ||
+      !readFileSync(actualPath).equals(readFileSync(join(pristineDir, file)))
+    )
+  })
+  if (stillExtra.length > 0 || stillMismatched.length > 0) {
+    throw new Error(
+      `Failed to reconcile ${actualDir} with pristine: extra=${JSON.stringify(stillExtra)} mismatched=${JSON.stringify(stillMismatched)}`,
+    )
+  }
+}
+
+// A raw unlink can race the next test's navigation before Vite's watcher notices; the delete route avoids that
+async function reconcileBook(
+  bookSlug: string,
+  sandbox: BookSandbox,
+  editorBaseURL: string,
+  request: APIRequestContext,
+) {
+  await restoreDir(
+    join(SAMPLE_BOOK, 'books', bookSlug),
+    join(sandbox.root, 'books', bookSlug),
+    async (file) => {
+      const chapterMatch = /^content[/\\](chapter-\d+)\.mdx$/.exec(file)
+      if (chapterMatch)
+        await request.delete(`${editorBaseURL}/books/${bookSlug}/chapters/${chapterMatch[1]}`)
+      else rmSync(join(sandbox.root, 'books', bookSlug, file))
+    },
+  )
 }
 
 interface EditorWorkerFixtures {
@@ -79,6 +156,18 @@ export const test = base.extend<EditorFixtures, EditorWorkerFixtures>({
   sandbox: [
     async ({ editorServer }, provide) => provide(editorServer.sandbox),
     { scope: 'worker' },
+  ],
+  resetSandbox: [
+    async ({ editorBaseURL, editorServerOptions, request, sandbox }, provide) => {
+      // Files with their own prepareSandbox manage their own non-pristine baseline
+      if (!editorServerOptions.prepareSandbox) {
+        for (const bookSlug of readdirSync(join(SAMPLE_BOOK, 'books')))
+          await reconcileBook(bookSlug, sandbox, editorBaseURL, request)
+        await restoreDir(join(SAMPLE_BOOK, 'components'), join(sandbox.root, 'components'))
+      }
+      await provide()
+    },
+    { auto: true },
   ],
   openBook: async ({ editorBaseURL, page }, provide) => {
     await provide(async (slug) => {
