@@ -62,6 +62,19 @@ Chapter-order writes use a per-content-directory lock (the **order lock** — di
 
 Reorder coverage also checks the resulting file changes through the running server.
 
+## Waiting for async behavior
+
+Prefer an event-driven wait over a fixed sleep: `expect.poll`, `page.waitForRequest`/`waitForResponse`, or a web-first `expect(locator)` assertion, which already retries. A fixed sleep is only legitimate for two shapes, since neither has a done event to wait on:
+
+- Proving an absence over a bounded window: no crash, no duplicate request, no stale state
+- Simulating an external delay, like a slow response or a slow-loading image
+
+When a fixed sleep is unavoidable, size it from the real debounce or timeout constant, not a copied number:
+
+- Export the constant from its source module and import it in the test; compute the wait as the constant plus a margin
+- If the constant lives in browser-only client code, wire it through the existing window-global-injection mechanism rather than hardcoding it
+- Keep the window property name distinct from its template placeholder, or the template engine's string replace corrupts the injected script
+
 ## Running tests
 
 | Command                                      | Where to run it      | What it does                                                                                                                                      |
@@ -77,4 +90,5 @@ Reorder coverage also checks the resulting file changes through the running serv
 - [ ] Use an isolated sandbox for any book reads or writes; never edit the example book.
 - [ ] Add server-backed specs to the book-integration matcher.
 - [ ] Reuse the shared server fixture and lock; reset shared worker state between tests, and use serial mode only when tests genuinely depend on order.
+- [ ] Favor an event-driven wait over a fixed sleep; if a sleep is unavoidable, derive it from a real exported constant, not a copied number.
 - [ ] Run the focused spec. Run `just test` from the host for shared infrastructure or cross-cutting changes.
