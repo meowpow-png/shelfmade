@@ -21,7 +21,7 @@ test('the chapters store drops a write behind one already applied', async ({ ope
   await openBook('field-notes')
 
   // Built from __dirname at runtime, not a literal, so static analysis never treats it as a resolvable import
-  const chaptersStorePath = join(__dirname, '..', '..', 'src', 'client', 'chapters-store.ts')
+  const chaptersStorePath = join(__dirname, '..', '..', '..', 'src', 'client', 'chapters-store.ts')
   const chaptersStoreModulePath = '/@fs' + chaptersStorePath
   const result = await page.evaluate(async (modulePath) => {
     const { getChaptersStore } = (await import(modulePath)) as ChaptersStoreModule
