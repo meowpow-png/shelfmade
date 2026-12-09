@@ -14,6 +14,7 @@ test('typing the exact title enables delete and removes the book end-to-end', as
   await page.getByRole('menuitem', { name: 'Delete' }).click()
 
   await expect(page.getByRole('dialog')).toBeVisible()
+  // noinspection SqlNoDataSourceInspection
   await expect(page.locator('.book-delete-title')).toHaveText(
     'Delete “Field Notes from a Small Coast”?',
   )

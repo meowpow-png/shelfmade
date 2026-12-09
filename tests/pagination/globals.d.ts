@@ -12,6 +12,7 @@ declare global {
     ) => PaginationCandidate | undefined
   }
 
+  // noinspection JSUnusedGlobalSymbols
   interface Window {
     PAGED_READY?: boolean
     __TEST_MEASURED__: unknown

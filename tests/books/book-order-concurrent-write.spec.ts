@@ -34,6 +34,7 @@ test('reorder recomputes from the latest order, not the pre-lock snapshot', asyn
   expect(fieldNotes.orderOf('chapter-1.mdx')).toBe(3)
 })
 
+// noinspection SqlNoDataSourceInspection
 test('delete recomputes remaining order from the latest state, not the pre-lock snapshot', async ({
   bookOrderServer,
   fieldNotes,
