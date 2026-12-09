@@ -122,5 +122,9 @@
     "tsc-alias": "^1.9.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.65.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "lefthook@2.2.2": true
   }
 }
