@@ -21,7 +21,9 @@ const COMMANDS: Record<string, (options: CommandOptions) => Promise<unknown>> = 
   pdf: ({ root }) => pdf(root),
 }
 
-const USAGE = `Usage: shelfmade <command> [options]
+// noinspection HtmlDeprecatedTag,XmlDeprecatedElement
+const USAGE = `Usage: shelfmade
+<command> [options]
 
 Commands:
   build          Render every configured book to HTML
@@ -34,6 +36,7 @@ Options:
   --port <n>     Port for dev (default: ${DEFAULT_PORT})
   -h, --help     Show this help`
 
+// noinspection JSUnusedGlobalSymbols
 export async function run(args: string[]) {
   try {
     const { values, positionals } = parseArgs({
