@@ -32,10 +32,7 @@ Books live in an ordinary folder on your machine: plain text content, design com
 
 ## Not built yet
 
-Two pieces described in the project's longer-term plans don't exist yet:
-
-- **A visual editor.** A two-pane app with your content and design on one side and a live preview on the other, instead of working from the terminal.
-- **AI-assisted design and drafting.** Describing a design or handing over a mockup and getting matching components, plus AI help drafting and refining content.
+A visual editor is described in the project's longer-term plans but doesn't exist yet: a two-pane app with your content and design on one side and a live preview on the other, instead of working from the terminal.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for where things stand.
 

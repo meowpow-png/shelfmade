@@ -47,7 +47,3 @@ A two-pane app replaces the terminal workflow: write content on one side and wat
 **Done when:**
 
 You can write and preview an entire book from the editor, without touching the terminal.
-
-## AI design & drafting
-
-Describe a book's look or hand over a mockup and get matching components, then have AI help refine the design, draft the content, and review the prose, all guided by style notes you keep with the book.
