@@ -14,7 +14,13 @@ All tests use Playwright, but they do different jobs:
 
 Start with the smallest layer that covers the change: test direct logic directly, reach for a pagination fixture when layout matters, and use a server-backed sandbox only when the running book or editor flow matters.
 
-Unit-style tests run on Playwright too, even though they never open a browser, so the whole suite stays on one runner and one config; if the discussion ever comes up see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why Vitest isn't used instead.
+Each type maps to its own Playwright project:
+
+- `unit` for unit-style tests
+- `chromium-pagination`/`firefox-pagination` for browser pagination tests
+- `chromium-integration`/`firefox-integration` for server-backed book integration tests
+
+The `unit` project never opens a browser, but it still runs on Playwright rather than a separate runner like Vitest, so the whole suite stays on one runner and one config; see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why.
 
 ## Fixtures and sandboxes
 
@@ -30,11 +36,11 @@ Delete a file through the real delete route rather than a raw filesystem call wh
 
 ## Server-backed book integration tests
 
-Server-backed book tests run only in the dedicated Chromium and Firefox book-integration projects. Each project has one worker, so its server-backed tests run serially instead of competing with one another. The normal browser projects skip these tests and remain fully parallel.
+Server-backed book tests run only in the dedicated Chromium and Firefox integration projects. Each project has one worker, so its server-backed tests run serially instead of competing with one another. The unit and pagination projects are unaffected and remain fully parallel.
 
-The project configuration explicitly matches the chapter-reorder spec and all editor specs. When adding a server-backed book spec, add it to that matcher so it runs in the book-integration projects rather than the normal browser projects.
+The project configuration explicitly matches the chapter-reorder spec and all editor specs. When adding a server-backed book spec, add it to that matcher so it runs in the integration projects rather than the pagination or unit projects.
 
-One worker per project does not stop the Chromium and Firefox projects from overlapping. Shared server fixtures guard against this with a cross-process **book-integration lock**, taken before creating a sandbox and starting Vite, and released during teardown:
+One worker per project does not stop the Chromium and Firefox integration projects from overlapping each other. Shared server fixtures guard against this with a cross-process **book-integration lock**, taken before creating a sandbox and starting Vite, and released during teardown:
 
 - Retries without blocking the event loop
 - Reclaims stale locks from interrupted runs
@@ -90,11 +96,17 @@ When a fixed sleep is unavoidable, size it from the real debounce or timeout con
 
 ## Running tests
 
-| Command                                      | Where to run it      | What it does                                                                                                                                      |
-| -------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx playwright test <path-to-test.spec.ts>` | Anywhere             | Runs focused test; the Playwright config routes unit-style and server-backed specs to the appropriate browser projects                            |
-| `just test`                                  | Host only            | Starts dedicated Playwright container and runs the full suite. Agents already running in a Docker container cannot run this nested Docker command |
-| `npm test`                                   | Inside the container | What `just test` runs under the hood                                                                                                              |
+| Command                                      | Where to run it      | What it does                                                                  |
+| -------------------------------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `npx playwright test <path-to-test.spec.ts>` | Anywhere             | Runs focused test; the Playwright config routes it by filename to its project |
+| `npm run test:unit`                          | Inside the container | Runs only the `unit` project                                                  |
+| `npm run test:pagination`                    | Inside the container | Runs `chromium-pagination` and `firefox-pagination`                           |
+| `npm run test:integration`                   | Inside the container | Runs `chromium-integration` and `firefox-integration`                         |
+| `just test`                                  | Host only            | Starts dedicated Playwright container and runs the full suite                 |
+| `just playwright npm run test:unit`          | Host only            | Runs a single layer through the dedicated container                           |
+| `npm test`                                   | Inside the container | What `just test` runs under the hood                                          |
+
+Note that agents already running in a Docker container cannot run `just test`, since it's a nested Docker command.
 
 ## Adding or changing tests
 
