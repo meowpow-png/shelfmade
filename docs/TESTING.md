@@ -14,6 +14,8 @@ All tests use Playwright, but they do different jobs:
 
 Start with the smallest layer that covers the change: test direct logic directly, reach for a pagination fixture when layout matters, and use a server-backed sandbox only when the running book or editor flow matters.
 
+Unit-style tests run on Playwright too, even though they never open a browser, so the whole suite stays on one runner and one config; if the discussion ever comes up see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why Vitest isn't used instead.
+
 ## Fixtures and sandboxes
 
 Each test area has shared Playwright fixtures that handle its setup. Keep specs focused on the behavior under test: use fixtures to open layout fixtures, wait for pagination, start a test server, navigate the editor, or work with test content. Add shared setup to the relevant fixture rather than repeating it across specs.
