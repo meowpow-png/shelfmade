@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { type APIResponse, expect, test as base } from '@playwright/test'
 
-import { startViteServer } from '@/cli/vite-server'
+import { startViteServer } from '@/server/vite-server'
 import { resolveBooks, withOrder } from '@/engine/books'
 import {
   acquireBookIntegrationLock,

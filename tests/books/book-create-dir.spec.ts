@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { createBookDir } from '@/cli/vite-server'
+import { createBookDir } from '@/server/editor/books'
 import { createBookSandbox } from '../book-sandbox'
 
 test('claims the base slug when its directory does not exist yet', async () => {

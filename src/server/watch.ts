@@ -1,0 +1,80 @@
+import { extname, resolve } from 'node:path'
+import { type ViteDevServer } from 'vite'
+
+import { resolveBooksViaVite } from '@/engine/books'
+
+// Swallows chokidar's own unlink once deleteChapter has already front-run that path
+export const suppressedUnlinks = new WeakMap<ViteDevServer, Set<string>>()
+
+export function installUnlinkSuppression(server: ViteDevServer) {
+  const suppressed = new Set<string>()
+  suppressedUnlinks.set(server, suppressed)
+  const realEmit = server.watcher.emit.bind(server.watcher)
+  server.watcher.emit = ((event: string, ...args: unknown[]) => {
+    if (event === 'unlink' && suppressed.delete(args[0] as string)) return true
+    return realEmit(event, ...args)
+  }) as typeof server.watcher.emit
+}
+
+// Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
+export const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
+
+// Watches runtimeDir manually since shelfmade/:assetPath sits outside Vite's module graph
+export function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: string) {
+  server.watcher.add(runtimeDir)
+
+  let pending: NodeJS.Timeout | undefined
+  server.watcher.on('all', (_event, path) => {
+    if (!resolve(path).startsWith(runtimeDir)) return
+
+    clearTimeout(pending)
+    pending = setTimeout(
+      () => server.ws.send({ type: 'full-reload' }),
+      RUNTIME_ASSET_RELOAD_DEBOUNCE_MS,
+    )
+  })
+}
+
+// Collapses a burst of fs events from one save into one notification per book
+const BOOK_STYLESHEET_RELOAD_DEBOUNCE_MS = 100
+
+// Book CSS bypasses Vite's module graph; covers both a book's own dir and its component CSS
+export async function installBookStylesheetReload(server: ViteDevServer, root: string) {
+  const booksDir = resolve(root, 'books')
+  server.watcher.add(booksDir)
+
+  // A componentCss path can be shared (e.g. root-level css), so it may notify more than one slug
+  const slugsByComponentCssPath = new Map<string, Set<string>>()
+  for (const book of await resolveBooksViaVite(server, root)) {
+    for (const cssPath of book.componentCss) {
+      const resolved = resolve(cssPath)
+      server.watcher.add(resolved)
+      const slugs = slugsByComponentCssPath.get(resolved) ?? new Set<string>()
+      slugs.add(book.slug)
+      slugsByComponentCssPath.set(resolved, slugs)
+    }
+  }
+
+  const pending = new Map<string, NodeJS.Timeout>()
+  const notify = (slug: string) => {
+    clearTimeout(pending.get(slug))
+    pending.set(
+      slug,
+      setTimeout(() => {
+        pending.delete(slug)
+        server.ws.send({ type: 'custom', event: 'shelfmade:book-css-changed', data: { slug } })
+      }, BOOK_STYLESHEET_RELOAD_DEBOUNCE_MS),
+    )
+  }
+
+  server.watcher.on('all', (_event, path) => {
+    const resolved = resolve(path)
+    if (resolved.startsWith(booksDir) && extname(resolved) === '.css') {
+      const slug = resolved.slice(booksDir.length + 1).split(/[/\\]/)[0]
+      if (slug) notify(slug)
+      return
+    }
+
+    slugsByComponentCssPath.get(resolved)?.forEach(notify)
+  })
+}

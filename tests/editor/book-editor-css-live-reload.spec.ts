@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { PREVIEW_REMOUNT_DEBOUNCE_MS } from '@/cli/vite-server'
+import { PREVIEW_REMOUNT_DEBOUNCE_MS } from '@/server/pages'
 import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
 

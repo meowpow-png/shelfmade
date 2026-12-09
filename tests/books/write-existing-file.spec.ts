@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-import { writeExistingFile } from '@/cli/vite-server'
+import { writeExistingFile } from '@/server/editor/shared'
 import { chapterPath, createBookSandbox } from '../book-sandbox'
 
 test('writes to an existing file and returns true', () => {
@@ -10,7 +10,7 @@ test('writes to an existing file and returns true', () => {
   try {
     const path = chapterPath(sandbox, 'field-notes', 'chapter-1.mdx')
 
-    const wrote = writeExistingFile(path, () => writeFileSync(path, 'replaced content'))
+    const wrote = writeExistingFile(() => writeFileSync(path, 'replaced content'))
 
     expect(wrote).toBe(true)
     expect(readFileSync(path, 'utf-8')).toBe('replaced content')
@@ -25,7 +25,7 @@ test('returns false without throwing when the target file is gone', () => {
   try {
     const path = chapterPath(sandbox, 'field-notes', 'does-not-exist.mdx')
 
-    const wrote = writeExistingFile(path, () => {
+    const wrote = writeExistingFile(() => {
       readFileSync(path, 'utf-8')
     })
 
@@ -39,10 +39,8 @@ test('still throws for errors other than a missing file', () => {
   const sandbox = createBookSandbox()
 
   try {
-    const path = chapterPath(sandbox, 'field-notes', 'chapter-1.mdx')
-
     expect(() =>
-      writeExistingFile(path, () => {
+      writeExistingFile(() => {
         throw Object.assign(new Error('boom'), { code: 'EACCES' })
       }),
     ).toThrow('boom')

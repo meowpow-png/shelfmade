@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { build } from '@/cli/build'
-import { startViteServer } from '@/cli/vite-server'
+import { startViteServer } from '@/server/vite-server'
 import { CONFIG_FILE } from '@/config'
 
 export async function dev(root: string, port: number) {

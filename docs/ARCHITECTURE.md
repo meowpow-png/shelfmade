@@ -18,6 +18,7 @@ src/
     config/
     engine/
     runtime/
+    server/
     index.ts
 template/
 ```
@@ -31,6 +32,7 @@ template/
 | `config/`   | The book-project contract: `defineConfig`, config loading and its types                 |
 | `engine/`   | Node-side rendering: book discovery, MDX reading, component injection, HTML documents   |
 | `runtime/`  | Plain CSS and JS served to the browser as-is: engine tokens, preview styles, pagination |
+| `server/`   | The `dev` command's Vite dev server: SSR routing and the editor's book/chapter CRUD     |
 | `index.ts`  | Public API exported to book projects                                                    |
 | `template/` | The starter book project that `init` copies into a new directory                        |
 
@@ -102,11 +104,15 @@ bin
     ↓
 cli
     ↓
-engine, config
+engine, config, server
 
 engine
     ↓
 config
+
+server
+    ↓
+engine, config
 
 index
     ↓
@@ -117,5 +123,6 @@ config
 
 - `config/` must not depend on any other module
 - `engine/` must not depend on `cli/`
+- `server/` must not depend on `cli/`
 - `runtime/` is loaded by rendered documents, never imported by TypeScript modules
-- `client/` is Vite-transformed browser source referenced by file path from `cli/`'s dev server, never imported as a TypeScript module
+- `client/` is Vite-transformed browser source referenced by file path from `server/`'s dev server, never imported as a TypeScript module
