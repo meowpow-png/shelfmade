@@ -67,6 +67,28 @@ test('a burst of changes only reloads once', async ({ editorServer, sandbox }) =
   expect(countFullReloads(sent)).toBe(1)
 })
 
+test('a module-graph CSS filename inside the runtime directory does not trigger a full reload', async ({
+  editorServer,
+  sandbox,
+}) => {
+  // These load via a real import in book-page.tsx/index-page.tsx, so Vite's own CSS HMR applies
+  const { restore, sent } = spyOnSend(editorServer.server)
+
+  try {
+    const tokensPath = join(runtimeProbeDir(sandbox), 'tokens.css')
+    editorServer.server.watcher.emit('all', 'change', tokensPath)
+
+    // No positive signal to await: outlasts the debounce window to confirm a reload never fires
+    await new Promise((resolveWait) =>
+      setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
+    )
+  } finally {
+    restore()
+  }
+
+  expect(countFullReloads(sent)).toBe(0)
+})
+
 test('a change outside the runtime directory does not trigger a full reload', async ({
   editorServer,
   sandbox,

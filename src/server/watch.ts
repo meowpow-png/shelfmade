@@ -1,4 +1,4 @@
-import { extname, resolve } from 'node:path'
+import { basename, extname, resolve } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
 import { resolveBooksViaVite } from '@/engine/books'
@@ -19,13 +19,24 @@ export function installUnlinkSuppression(server: ViteDevServer) {
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
 export const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
 
+// Imported directly by book-page.tsx/index-page.tsx, so Vite's own CSS HMR handles these
+const MODULE_GRAPH_RUNTIME_ASSETS = new Set([
+  'tokens.css',
+  'fonts.css',
+  'topbar.css',
+  'book-editor.css',
+  'index.css',
+])
+
 // Watches runtimeDir manually since shelfmade/:assetPath sits outside Vite's module graph
 export function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: string) {
   server.watcher.add(runtimeDir)
 
   let pending: NodeJS.Timeout | undefined
   server.watcher.on('all', (_event, path) => {
-    if (!resolve(path).startsWith(runtimeDir)) return
+    const resolved = resolve(path)
+    if (!resolved.startsWith(runtimeDir)) return
+    if (MODULE_GRAPH_RUNTIME_ASSETS.has(basename(resolved))) return
 
     clearTimeout(pending)
     pending = setTimeout(

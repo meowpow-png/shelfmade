@@ -1,5 +1,11 @@
 import { hydrateRoot } from 'react-dom/client'
 
+// Order matters: index.css must load last to win its ties with tokens.css
+import '@/runtime/tokens.css'
+import '@/runtime/fonts.css'
+import '@/runtime/topbar.css'
+import '@/runtime/index.css'
+
 import { BooksPage, type BookSummary } from '@/client/BooksPage'
 
 declare global {

@@ -1,6 +1,12 @@
 import createDebug from 'debug'
 import { createRoot, type Root } from 'react-dom/client'
 
+// Order matters: book-editor.css must load last to win its ties with tokens.css
+import '@/runtime/tokens.css'
+import '@/runtime/fonts.css'
+import '@/runtime/topbar.css'
+import '@/runtime/book-editor.css'
+
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
