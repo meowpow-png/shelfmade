@@ -15,8 +15,7 @@ test('MinOrphanLines defers the whole paragraph when handed a truncated in-progr
     paragraph.dataset.ref = 'test-ref'
     paragraph.append(document.createTextNode(fullText))
 
-    // paged.js's in-progress render clone: only the prefix laid out so far,
-    // sharing the source's data-ref so renderedParagraphFor matches it.
+    // paged.js's in-progress clone: only the prefix laid out so far, sharing data-ref so renderedParagraphFor matches
     const rendered = document.createElement('div')
     const clone = document.createElement('p')
     clone.dataset.ref = 'test-ref'
@@ -24,8 +23,7 @@ test('MinOrphanLines defers the whole paragraph when handed a truncated in-progr
     rendered.append(clone)
     document.body.append(rendered)
 
-    // A break offset past the end of the truncated clone but inside the
-    // full source paragraph, the exact mismatch that broke measureBreak.
+    // A break offset past the truncated clone but inside the full paragraph, the mismatch that broke measureBreak
     const breakToken = { node: paragraph.firstChild as Node, offset: 40 }
 
     const candidate = window.PaginationRules.MinOrphanLines.compute(breakToken, null, rendered)

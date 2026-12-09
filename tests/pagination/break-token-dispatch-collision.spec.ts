@@ -7,8 +7,7 @@ test('BreakTokenDispatch keeps a heading with its paragraph over a competing orp
   await openFixture('break-token-dispatch-collision.html')
 
   const result = await page.evaluate(() => {
-    // Forces the exact 3-way collision: linesBefore === 1 (heading rule,
-    // orphan rule) and linesAfter === 1 (widow rule), all on one break.
+    // Forces the exact 3-way collision: linesBefore === 1 (heading, orphan rules), linesAfter === 1 (widow rule), one break
     const rendered = document.createElement('div')
     const heading = document.createElement('h2')
     heading.append(document.createTextNode('Heading'))
@@ -29,8 +28,7 @@ test('BreakTokenDispatch keeps a heading with its paragraph over a competing orp
 
     const breakToken = { node: paragraph.firstChild as Node, offset: 3 }
 
-    // compute() is pure, so call each rule directly first to prove all
-    // three actually fire here, independent of the dispatcher.
+    // compute() is pure, so call each rule directly first to prove all three fire here, independent of the dispatcher
     const headingComputed = !!window.PaginationRules.KeepHeadingWithParagraph.compute(
       breakToken,
       null,
@@ -44,8 +42,7 @@ test('BreakTokenDispatch keeps a heading with its paragraph over a competing orp
     )
     const nothingMutatedYet = heading.isConnected && paragraph.isConnected
 
-    // Spy on apply, then run the real dispatcher: it short-circuits at
-    // the first matching rule, so only that rule's apply fires.
+    // Spy on apply, then run the real dispatcher: it short-circuits at the first matching rule, so only that rule's apply fires
     function spyOnApply(ruleName: 'KeepHeadingWithParagraph' | 'MinWidowLines' | 'MinOrphanLines') {
       const rule = window.PaginationRules[ruleName]
       const originalCompute = rule.compute

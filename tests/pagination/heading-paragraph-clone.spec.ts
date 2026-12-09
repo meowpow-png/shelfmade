@@ -1,8 +1,6 @@
 import { expect, test } from './test'
 
-// KeepHeadingWithParagraph relies on measureBreak's linesBefore
-// count. A truncated render clone can make it think too few
-// paragraph lines stayed with the heading when plenty actually did.
+// A truncated render clone can make measureBreak undercount linesBefore for KeepHeadingWithParagraph
 test('KeepHeadingWithParagraph leaves the break alone when enough lines already follow, even with a truncated render clone', async ({
   page,
   openFixture,
@@ -10,9 +8,7 @@ test('KeepHeadingWithParagraph leaves the break alone when enough lines already 
   await openFixture('heading-paragraph-clone.html')
 
   const result = await page.evaluate(() => {
-    // Heading + source paragraph, connected, with 5 deterministic lines
-    // via <br>. linesBefore=3, linesAfter=2 once broken at the start of P4,
-    // already satisfying the rule (>= 2 lines stay with the heading), so this is a no-op.
+    // 5 lines via <br>; breaking at P4 gives linesBefore=3, already satisfying the rule, so this is a no-op
     const heading = document.createElement('h2')
     heading.textContent = 'Heading'
     const paragraph = document.createElement('p')
@@ -23,9 +19,7 @@ test('KeepHeadingWithParagraph leaves the break alone when enough lines already 
     }
     document.body.append(heading, paragraph)
 
-    // paged.js's in-progress render clone, with only the first line laid out
-    // so far. Shares the source's data-ref so renderedParagraphFor matches
-    // it.
+    // paged.js's in-progress clone, only the first line laid out so far; shares data-ref so renderedParagraphFor matches
     const rendered = document.createElement('div')
     const clone = document.createElement('p')
     clone.dataset.ref = 'test-ref'
@@ -53,8 +47,7 @@ test('KeepHeadingWithParagraph leaves the break alone when enough lines already 
   expect(result.computed).toBe(false)
 })
 
-// A genuine heading/paragraph violation must still be caught,
-// even when the render clone hasn't rendered anything for this paragraph yet.
+// A genuine heading/paragraph violation must still be caught even with nothing rendered yet for this paragraph
 test('KeepHeadingWithParagraph still moves the heading and paragraph together when too few lines follow, even with a truncated render clone', async ({
   page,
   openFixture,
@@ -62,9 +55,7 @@ test('KeepHeadingWithParagraph still moves the heading and paragraph together wh
   await openFixture('heading-paragraph-clone.html')
 
   const result = await page.evaluate(() => {
-    // Heading + source paragraph, connected, with 3 deterministic lines via
-    // <br>. linesBefore=1, linesAfter=2 once broken at the start of P2: a
-    // genuine violation, since only 1 line would stay with the heading.
+    // 3 lines via <br>; breaking at P2 gives linesBefore=1, a genuine violation since only 1 line stays with the heading
     const heading = document.createElement('h2')
     heading.textContent = 'Heading'
     const paragraph = document.createElement('p')
@@ -75,9 +66,7 @@ test('KeepHeadingWithParagraph still moves the heading and paragraph together wh
     }
     document.body.append(heading, paragraph)
 
-    // paged.js's in-progress render clone, with nothing
-    // rendered for this paragraph yet. Shares the source's
-    // data-ref so renderedParagraphFor matches it.
+    // paged.js's in-progress clone, nothing rendered yet; shares data-ref so renderedParagraphFor matches
     const rendered = document.createElement('div')
     const clone = document.createElement('p')
     clone.dataset.ref = 'test-ref'

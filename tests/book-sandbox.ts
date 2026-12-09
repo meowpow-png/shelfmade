@@ -23,9 +23,7 @@ const HEARTBEAT_INTERVAL_MS = 1_000
 // Missing this many heartbeats in a row means the holder is gone, not just slow
 export const STALE_THRESHOLD_MS = HEARTBEAT_INTERVAL_MS * 3
 
-// Must live under the repo root because react/react-dom/etc.
-// are hoisted at /workspace/node_modules, and Node's resolution
-// only finds them by walking up from a sandbox nested under there
+// Must live under the repo root so Node's upward node_modules resolution still finds hoisted deps like react
 const SANDBOXES_DIR = resolve(__dirname, '.sandboxes')
 export const LOCKS_DIR = resolve(SANDBOXES_DIR, '.locks')
 
@@ -45,8 +43,7 @@ export function createBookSandbox(): BookSandbox {
     if (existsSync(source)) cpSync(source, join(root, entry), { recursive: true })
   }
 
-  // Only "shelfmade" itself needs linking;
-  // every other dependency resolves via the repo root
+  // Only "shelfmade" needs linking; everything else resolves via the repo root
   mkdirSync(join(root, 'node_modules'))
   symlinkSync(PACKAGE_ROOT, join(root, 'node_modules', 'shelfmade'), 'dir')
 
@@ -72,8 +69,7 @@ export function waitForOrderLockRetry(contentDir: string): Promise<void> {
   })
 }
 
-// Resolves on the next rename event for `name` under LOCKS_DIR, or after
-// STALE_CHECK_INTERVAL_MS, whichever comes first
+// Resolves on the next rename event for `name` under LOCKS_DIR, or after STALE_CHECK_INTERVAL_MS, whichever comes first
 function waitForLockRelease(name: string): Promise<void> {
   return new Promise((resolveWait) => {
     let watcher: ReturnType<typeof watch> | undefined
@@ -90,7 +86,7 @@ function waitForLockRelease(name: string): Promise<void> {
         resolveWait()
       })
     } catch {
-      // LOCKS_DIR missing - the backstop timer will still resolve us
+      // If LOCKS_DIR is missing, the backstop timer still resolves us
     }
   })
 }
@@ -116,7 +112,7 @@ export async function acquireLock(
         if (Date.now() - statSync(lockPath).mtimeMs > STALE_THRESHOLD_MS)
           rmSync(lockPath, { recursive: true })
       } catch {
-        // Lock was removed concurrently - fine, just retry
+        // Lock was removed concurrently; just retry
       }
 
       if (Date.now() - start > timeoutMs) throw new Error(`Timed out acquiring lock: ${name}`)

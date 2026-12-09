@@ -11,9 +11,7 @@ async function textWithoutWordJoiners(locator: Locator) {
   return text.replace(/\u2060/g, '')
 }
 
-// The protected word is plain text now, so locate it as the paragraph's last
-// non-empty text node (pagedjs leaves an empty one after it) and use its
-// rects' distinct tops as the wrap check.
+// The protected word is now plain text, so find it as the last non-empty text node and check its rects' distinct tops
 async function lastWordLineTops(paragraph: Locator) {
   return paragraph.evaluate((element) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
