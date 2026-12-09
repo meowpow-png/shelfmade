@@ -73,7 +73,7 @@ function rename(file: string, slug: string) {
 }
 
 function fill(text: string, values: Record<string, string>) {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+  return text.replace(/{{(\w+)}}/g, (match, key: string) => values[key] ?? match)
 }
 
 // Relative, so the link survives moving both folders, unless the absolute path is shorter
