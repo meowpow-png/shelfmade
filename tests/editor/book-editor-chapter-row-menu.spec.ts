@@ -1,7 +1,24 @@
 import { readFileSync } from 'node:fs'
+import { type Page } from '@playwright/test'
 
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
+
+async function renameChapterTwoThenRelease(page: Page, releaseTitlePut: () => void) {
+  await page.getByRole('button', { name: 'Actions for Chapter Two' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.locator('.chapter-nav-rename').fill('Renamed Chapter Two')
+  await page.locator('.chapter-nav-rename').press('Enter')
+
+  // Optimistic: shows the new title immediately, before the write settles
+  await expect(page.locator('.chapter-nav-item')).toHaveText([
+    'Chapter One',
+    'Renamed Chapter Two',
+    'Chapter Three',
+  ])
+
+  releaseTitlePut()
+}
 
 test('menu rename on a non-selected chapter does not change the selection', async ({
   openBook,
@@ -55,19 +72,7 @@ test('renaming a chapter shows the new title immediately, without waiting for th
     await route.continue()
   })
 
-  await page.getByRole('button', { name: 'Actions for Chapter Two' }).click()
-  await page.getByRole('menuitem', { name: 'Rename' }).click()
-  await page.locator('.chapter-nav-rename').fill('Renamed Chapter Two')
-  await page.locator('.chapter-nav-rename').press('Enter')
-
-  // Optimistic: shows the new title immediately, before the write resolves
-  await expect(page.locator('.chapter-nav-item')).toHaveText([
-    'Chapter One',
-    'Renamed Chapter Two',
-    'Chapter Three',
-  ])
-
-  releaseTitlePut!()
+  await renameChapterTwoThenRelease(page, releaseTitlePut!)
 
   // The server's confirmation does not cause a second flash
   await expect(page.locator('.chapter-nav-item')).toHaveText([
@@ -92,19 +97,7 @@ test('a failed rename request reverts the row to its previous title', async ({
     await route.fulfill({ status: 500 })
   })
 
-  await page.getByRole('button', { name: 'Actions for Chapter Two' }).click()
-  await page.getByRole('menuitem', { name: 'Rename' }).click()
-  await page.locator('.chapter-nav-rename').fill('Renamed Chapter Two')
-  await page.locator('.chapter-nav-rename').press('Enter')
-
-  // Optimistic: shows the new title immediately, before the write settles
-  await expect(page.locator('.chapter-nav-item')).toHaveText([
-    'Chapter One',
-    'Renamed Chapter Two',
-    'Chapter Three',
-  ])
-
-  releaseTitlePut!()
+  await renameChapterTwoThenRelease(page, releaseTitlePut!)
 
   // Reverts once the failure comes back
   await expect(page.locator('.chapter-nav-item')).toHaveText([

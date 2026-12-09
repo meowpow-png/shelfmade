@@ -1,29 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 
-import {
-  HMR_REMOUNT_SUPPRESS_WINDOW_MS,
-  PREVIEW_REMOUNT_DEBOUNCE_MS,
-} from '../../src/cli/vite-server'
+import { HMR_REMOUNT_SUPPRESS_WINDOW_MS, PREVIEW_REMOUNT_DEBOUNCE_MS } from '@/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
-
-// Strips zero-width hyphenation markers pagedjs inserts between letters, which break toContain()
-function displayFrameText(page: Page): Promise<string> {
-  const frame = page.frames().find((candidate) => candidate.url().includes('-display-frame'))!
-  return frame
-    .locator('body')
-    .innerText()
-    .then((text) => text.replace(/[\u200B\u2060]/g, ''))
-}
-
-// Replaces the whole body, unlike typeInContent's prepend, so edits are mutually exclusive
-async function replaceContent(page: Page, text: string) {
-  await page.locator('.cm-content').click()
-  await page.keyboard.press('Control+Home')
-  await page.keyboard.press('Control+Shift+End')
-  await page.keyboard.type(text)
-}
+import { displayFrameText, replaceContent } from './pagination-helpers'
 
 function mountPushesSettled(page: Page): Promise<number> {
   return page.evaluate(() => window.__SHELFMADE_MOUNT_PUSHES_SETTLED__ ?? 0)

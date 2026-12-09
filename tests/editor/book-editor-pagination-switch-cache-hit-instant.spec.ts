@@ -1,5 +1,5 @@
 import { expect, test } from './test'
-import { displayFrameText } from './pagination-helpers'
+import { displayFrameText, holdBackgroundPaginationFetch } from './pagination-helpers'
 
 test('switching to an already-cached chapter is not blocked behind an unrelated in-flight compute pass', async ({
   openBook,
@@ -14,26 +14,16 @@ test('switching to an already-cached chapter is not blocked behind an unrelated 
   await selectChapter('Chapter One')
   await expect.poll(() => displayFrameText(page)).toMatch(/the harbour at dawn/i)
 
-  let releaseBackgroundFetch: () => void
-  const backgroundFetchHeld = new Promise<void>((resolve) => {
-    releaseBackgroundFetch = resolve
-  })
-  let backgroundFetchSeen = false
-  // A new chapter's background-pagination fetch is the only pass holding queueComputeWork here
-  await page.route('**/field-notes-preview-body', async (route) => {
-    backgroundFetchSeen = true
-    await backgroundFetchHeld
-    await route.continue()
-  })
+  const backgroundFetch = await holdBackgroundPaginationFetch(page)
 
   await page.getByRole('button', { name: 'Add chapter' }).click()
-  await expect.poll(() => backgroundFetchSeen).toBe(true)
+  await expect.poll(backgroundFetch.wasSeen).toBe(true)
 
   // Chapter Two is already cached, so this switch must not wait on the held background pass
   await selectChapter('Chapter Two')
   await expect.poll(() => displayFrameText(page)).toMatch(/weather and the town/i)
 
-  releaseBackgroundFetch!()
+  backgroundFetch.release()
   // The held background pass still finishes its own caching, unaffected by the switch jumping ahead of it
   await selectChapter('Untitled chapter')
   await expect.poll(() => displayFrameText(page)).not.toMatch(/weather and the town/i)

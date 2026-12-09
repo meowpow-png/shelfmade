@@ -39,3 +39,22 @@ export async function replaceContent(page: Page, text: string) {
   await page.keyboard.press('Control+Shift+End')
   await page.keyboard.type(text)
 }
+
+// Holds the new chapter's background-pagination fetch, since queueComputeWork serializes passes behind it
+export async function holdBackgroundPaginationFetch(page: Page) {
+  let releaseBackgroundFetch!: () => void
+  const backgroundFetchHeld = new Promise<void>((resolve) => {
+    releaseBackgroundFetch = resolve
+  })
+  let backgroundFetchSeen = false
+  await page.route('**/field-notes-preview-body', async (route) => {
+    backgroundFetchSeen = true
+    await backgroundFetchHeld
+    await route.continue()
+  })
+
+  return {
+    release: () => releaseBackgroundFetch(),
+    wasSeen: () => backgroundFetchSeen,
+  }
+}

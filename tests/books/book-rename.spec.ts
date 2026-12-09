@@ -1,10 +1,28 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { Page } from '@playwright/test'
+
 import { expect, test } from './test'
 
 function bookJsonPath(sandboxRoot: string, slug: string) {
   return join(sandboxRoot, 'books', slug, 'book.json')
+}
+
+async function openRenameAndTrackTitlePut(openBooksPage: () => Promise<void>, page: Page) {
+  await openBooksPage()
+
+  let titlePutFired = false
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/field-notes/title')) {
+      titlePutFired = true
+    }
+  })
+
+  await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+
+  return () => titlePutFired
 }
 
 function readBookJson(sandboxRoot: string, slug: string): unknown {
@@ -106,22 +124,13 @@ test('pressing Enter commits the new title, leaving the slug and Open link untou
 })
 
 test('pressing Escape cancels the rename with no request sent', async ({ openBooksPage, page }) => {
-  await openBooksPage()
+  const titlePutFired = await openRenameAndTrackTitlePut(openBooksPage, page)
 
-  let titlePutFired = false
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().endsWith('/field-notes/title')) {
-      titlePutFired = true
-    }
-  })
-
-  await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
-  await page.getByRole('menuitem', { name: 'Rename' }).click()
   await page.locator('.book-row-rename').fill('Should not be saved')
   await page.locator('.book-row-rename').press('Escape')
 
   await expect(page.locator('.book-row-rename')).toHaveCount(0)
-  expect(titlePutFired).toBe(false)
+  expect(titlePutFired()).toBe(false)
   await expect(page.getByText('Field Notes from a Small Coast', { exact: true })).toBeVisible()
 })
 
@@ -129,23 +138,14 @@ test('clearing the input and blurring keeps the old title with no request sent',
   openBooksPage,
   page,
 }) => {
-  await openBooksPage()
+  const titlePutFired = await openRenameAndTrackTitlePut(openBooksPage, page)
 
-  let titlePutFired = false
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().endsWith('/field-notes/title')) {
-      titlePutFired = true
-    }
-  })
-
-  await page.getByRole('button', { name: 'Actions for Field Notes from a Small Coast' }).click()
-  await page.getByRole('menuitem', { name: 'Rename' }).click()
   await page.locator('.book-row-rename').fill('   ')
   // Clicking elsewhere blurs the input, same as a real user moving on
   await page.getByRole('heading', { name: 'Your books' }).click()
 
   await expect(page.locator('.book-row-rename')).toHaveCount(0)
-  expect(titlePutFired).toBe(false)
+  expect(titlePutFired()).toBe(false)
   await expect(page.getByText('Field Notes from a Small Coast', { exact: true })).toBeVisible()
 })
 

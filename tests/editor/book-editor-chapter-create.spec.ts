@@ -21,6 +21,14 @@ async function createChapter(page: Page, sandbox: BookSandbox): Promise<string> 
   return created
 }
 
+function trackTitlePut(page: Page): () => boolean {
+  let titlePutFired = false
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/title')) titlePutFired = true
+  })
+  return () => titlePutFired
+}
+
 test('clicking + focuses the new chapter rename input with its text preselected', async ({
   openBook,
   page,
@@ -59,18 +67,14 @@ test('Escape cancels with no network call, leaving the default title on disk', a
 }) => {
   await openBook('field-notes')
   const chapterFile = await createChapter(page, sandbox)
-
-  let titlePutFired = false
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().includes('/title')) titlePutFired = true
-  })
+  const titlePutFired = trackTitlePut(page)
 
   const input = page.locator('.chapter-nav-rename')
   await input.fill('Should not be saved')
   await input.press('Escape')
   await expect(input).toHaveCount(0)
 
-  expect(titlePutFired).toBe(false)
+  expect(titlePutFired()).toBe(false)
   expect(readFileSync(chapterPath(sandbox, 'field-notes', chapterFile), 'utf-8')).toContain(
     'title: "Untitled chapter"',
   )
@@ -83,18 +87,14 @@ test('committing an empty title skips the write and keeps the default', async ({
 }) => {
   await openBook('field-notes')
   const chapterFile = await createChapter(page, sandbox)
-
-  let titlePutFired = false
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().includes('/title')) titlePutFired = true
-  })
+  const titlePutFired = trackTitlePut(page)
 
   const input = page.locator('.chapter-nav-rename')
   await input.fill('')
   await input.press('Enter')
   await expect(input).toHaveCount(0)
 
-  expect(titlePutFired).toBe(false)
+  expect(titlePutFired()).toBe(false)
   expect(readFileSync(chapterPath(sandbox, 'field-notes', chapterFile), 'utf-8')).toContain(
     'title: "Untitled chapter"',
   )

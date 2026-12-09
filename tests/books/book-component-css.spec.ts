@@ -7,6 +7,22 @@ import { renderBooks } from '@/engine/render'
 import { loadConfig } from '@/config'
 import { createBookSandbox } from '../book-sandbox'
 
+function createColocatedWidgetCssBook(sandbox: ReturnType<typeof createBookSandbox>) {
+  const bookDir = join(sandbox.root, 'books', 'css-test')
+  mkdirSync(join(bookDir, 'content'), { recursive: true })
+  writeFileSync(join(bookDir, 'widget.css'), '.widget { color: red; }\n')
+  // noinspection HtmlUnknownAttribute
+  writeFileSync(
+    join(bookDir, 'Widget.tsx'),
+    'import \'./widget.css\'\n\nexport function Widget() {\n  return <div className="widget" />\n}\n',
+  )
+  writeFileSync(
+    join(bookDir, 'book.config.ts'),
+    "import { defineBookConfig } from 'shelfmade'\nimport { Widget } from './Widget'\n\nexport default defineBookConfig({ components: { Widget } })\n",
+  )
+  return bookDir
+}
+
 test('a component CSS import outside the book directory is collected for build/pdf', async () => {
   const sandbox = createBookSandbox()
 
@@ -122,17 +138,7 @@ test('a component CSS import colocated in the book directory is not collected as
   const sandbox = createBookSandbox()
 
   try {
-    const bookDir = join(sandbox.root, 'books', 'css-test')
-    mkdirSync(join(bookDir, 'content'), { recursive: true })
-    writeFileSync(join(bookDir, 'widget.css'), '.widget { color: red; }\n')
-    writeFileSync(
-      join(bookDir, 'Widget.tsx'),
-      'import \'./widget.css\'\n\nexport function Widget() {\n  return <div className="widget" />\n}\n',
-    )
-    writeFileSync(
-      join(bookDir, 'book.config.ts'),
-      "import { defineBookConfig } from 'shelfmade'\nimport { Widget } from './Widget'\n\nexport default defineBookConfig({ components: { Widget } })\n",
-    )
+    createColocatedWidgetCssBook(sandbox)
 
     const books = await resolveBooks({}, sandbox.root)
     const book = books.find((candidate) => candidate.slug === 'css-test')
@@ -147,17 +153,7 @@ test('renderBooks links colocated component CSS only once', async () => {
   const sandbox = createBookSandbox()
 
   try {
-    const bookDir = join(sandbox.root, 'books', 'css-test')
-    mkdirSync(join(bookDir, 'content'), { recursive: true })
-    writeFileSync(join(bookDir, 'widget.css'), '.widget { color: red; }\n')
-    writeFileSync(
-      join(bookDir, 'Widget.tsx'),
-      'import \'./widget.css\'\n\nexport function Widget() {\n  return <div className="widget" />\n}\n',
-    )
-    writeFileSync(
-      join(bookDir, 'book.config.ts'),
-      "import { defineBookConfig } from 'shelfmade'\nimport { Widget } from './Widget'\n\nexport default defineBookConfig({ components: { Widget } })\n",
-    )
+    createColocatedWidgetCssBook(sandbox)
 
     const books = await resolveBooks({}, sandbox.root)
     const outDir = join(sandbox.root, 'dist')
