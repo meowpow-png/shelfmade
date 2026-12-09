@@ -58,3 +58,22 @@ export async function holdBackgroundPaginationFetch(page: Page) {
     wasSeen: () => backgroundFetchSeen,
   }
 }
+
+// Holds a live chapter edit's own preview fetch, so a test can force it to queue behind other compute work deterministically
+export async function holdOwnPreviewFetch(page: Page) {
+  let releasePreviewFetch!: () => void
+  const previewFetchHeld = new Promise<void>((resolve) => {
+    releasePreviewFetch = resolve
+  })
+  let previewFetchSeen = false
+  await page.route('**/chapters/*/preview', async (route) => {
+    previewFetchSeen = true
+    await previewFetchHeld
+    await route.continue()
+  })
+
+  return {
+    release: () => releasePreviewFetch(),
+    wasSeen: () => previewFetchSeen,
+  }
+}

@@ -34,6 +34,7 @@ declare global {
     __SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__: number
     __SHELFMADE_CHAPTERS__: EditorChapter[]
     __SHELFMADE_CSS_RELOADS_HANDLED__?: number
+    __SHELFMADE_CSS_CHANGES_RECEIVED__?: number
     __SHELFMADE_MOUNT_PUSHES_SETTLED__?: number
     __SHELFMADE_CHAPTER_REPAGINATIONS__?: Record<string, number>
   }
@@ -128,12 +129,13 @@ if (!chaptersHot?.data.chaptersWired) {
   })
 }
 
-// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+// Not guarded on hot.data: Vite prunes this hot.on() listener on every HMR update, so it must re-register each time
 const bookCssChangedHot = import.meta.hot
-if (bookCssChangedHot && !bookCssChangedHot.data.bookCssChangedWired) {
-  bookCssChangedHot.data.bookCssChangedWired = true
+if (bookCssChangedHot) {
   bookCssChangedHot.on('shelfmade:book-css-changed', (payload: { slug: string }) => {
     if (payload.slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
+    // Marks enqueue into the shared compute queue, distinct from __SHELFMADE_CSS_RELOADS_HANDLED__'s completion signal
+    window.__SHELFMADE_CSS_CHANGES_RECEIVED__ = (window.__SHELFMADE_CSS_CHANGES_RECEIVED__ ?? 0) + 1
     queueComputeWork(() => resetComputeFrame(container))
       .then(() => requestMount(container, undefined, getPreviewBridge().reserveSequence()))
       .then(() => {
