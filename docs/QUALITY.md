@@ -48,6 +48,8 @@ npm run typecheck
 npm run typecheck:examples
 ```
 
+It also needs the example's own dependencies installed, so `shelfmade` resolves there too. `npm run dev` installs it for you, but `npm run clean` removes it again, after which `npm run setup` puts everything back.
+
 ## Build
 
 The build script runs `tsc`, then `tsc-alias`, then copies `src/runtime` and `src/assets` into `dist/`. So it doubles as a check that path aliases resolve correctly, not just that types are valid, and it's also what makes the published package runnable: the engine loads the runtime's pagination rules and styles from that copied output.

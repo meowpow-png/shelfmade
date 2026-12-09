@@ -48,6 +48,7 @@
   "packageManager": "npm@10.9.8",
   "scripts": {
     "prepare": "lefthook install",
+    "setup": "npm install && npm run example:install",
     "clean": "rm -rf node_modules dist && npm run clean:test && npm run clean:examples",
     "clean:test": "rm -rf tests/.sandboxes test-results playwright-report",
     "clean:examples": "rm -rf examples/sample-book/node_modules examples/sample-book/dist",
