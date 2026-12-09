@@ -32,7 +32,7 @@ Books live in an ordinary folder on your machine: plain text content, design com
 
 ## Not built yet
 
-A visual editor is described in the project's longer-term plans but doesn't exist yet: a two-pane app with your content and design on one side and a live preview on the other, instead of working from the terminal.
+A visual component editor is on the project's longer-term plans but doesn't exist yet.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for where things stand.
 
