@@ -8,7 +8,7 @@ const PACKAGE_ROOT = join(__dirname, '../..')
 const TEMPLATE_DIR = join(PACKAGE_ROOT, 'template')
 
 // npm leaves .gitignore files out of published packages,
-// so the template stores it under another name.
+// so the template stores it under another name
 const RENAMES: Record<string, string> = { gitignore: '.gitignore' }
 
 interface PackageJson {
@@ -62,7 +62,7 @@ function templateFiles() {
 }
 
 // The template's books/book directory becomes
-// books/<slug>, where the config looks for the book by default.
+// books/<slug>, where the config looks for the book by default
 function rename(file: string, slug: string) {
   const name = basename(file)
   const dir = dirname(file).split(sep)
