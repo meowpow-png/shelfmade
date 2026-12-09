@@ -19,8 +19,8 @@ export function installUnlinkSuppression(server: ViteDevServer) {
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
 export const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
 
-// Imported directly by book-page.tsx/index-page.tsx, so Vite's own CSS HMR handles these
-const MODULE_GRAPH_RUNTIME_ASSETS = new Set([
+// Loaded via <link> in book.html/index.html; an edit swaps the link's href in place instead of reloading
+const CHROME_CSS_FILES = new Set([
   'tokens.css',
   'fonts.css',
   'topbar.css',
@@ -33,10 +33,24 @@ export function installRuntimeAssetReload(server: ViteDevServer, runtimeDir: str
   server.watcher.add(runtimeDir)
 
   let pending: NodeJS.Timeout | undefined
+  const pendingChromeCss = new Map<string, NodeJS.Timeout>()
+
   server.watcher.on('all', (_event, path) => {
     const resolved = resolve(path)
     if (!resolved.startsWith(runtimeDir)) return
-    if (MODULE_GRAPH_RUNTIME_ASSETS.has(basename(resolved))) return
+
+    const file = basename(resolved)
+    if (CHROME_CSS_FILES.has(file)) {
+      clearTimeout(pendingChromeCss.get(file))
+      pendingChromeCss.set(
+        file,
+        setTimeout(() => {
+          pendingChromeCss.delete(file)
+          server.ws.send({ type: 'custom', event: 'shelfmade:runtime-css-changed', data: { file } })
+        }, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS),
+      )
+      return
+    }
 
     clearTimeout(pending)
     pending = setTimeout(

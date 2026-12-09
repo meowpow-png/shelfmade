@@ -67,25 +67,34 @@ test('a burst of changes only reloads once', async ({ editorServer, sandbox }) =
   expect(countFullReloads(sent)).toBe(1)
 })
 
-test('a module-graph CSS filename inside the runtime directory does not trigger a full reload', async ({
+function countRuntimeCssEvents(sent: unknown[], file: string): number {
+  return sent.filter(
+    (message) =>
+      (message as { type?: string; event?: string; data?: { file?: string } }).type === 'custom' &&
+      (message as { event?: string }).event === 'shelfmade:runtime-css-changed' &&
+      (message as { data?: { file?: string } }).data?.file === file,
+  ).length
+}
+
+test('a chrome CSS filename inside the runtime directory sends a custom event instead of a full reload', async ({
   editorServer,
   sandbox,
 }) => {
-  // These load via a real import in book-page.tsx/index-page.tsx, so Vite's own CSS HMR applies
+  // These load via <link> in book.html/index.html; the client swaps the href in place, see runtime-css-reload.ts
   const { restore, sent } = spyOnSend(editorServer.server)
 
   try {
     const tokensPath = join(runtimeProbeDir(sandbox), 'tokens.css')
     editorServer.server.watcher.emit('all', 'change', tokensPath)
 
-    // No positive signal to await: outlasts the debounce window to confirm a reload never fires
-    await new Promise((resolveWait) =>
-      setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS * 2),
-    )
+    await expect.poll(() => countRuntimeCssEvents(sent, 'tokens.css') > 0).toBe(true)
+    // Confirms no second event follows within the debounce window
+    await new Promise((resolveWait) => setTimeout(resolveWait, RUNTIME_ASSET_RELOAD_DEBOUNCE_MS))
   } finally {
     restore()
   }
 
+  expect(countRuntimeCssEvents(sent, 'tokens.css')).toBe(1)
   expect(countFullReloads(sent)).toBe(0)
 })
 

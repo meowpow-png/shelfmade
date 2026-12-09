@@ -1,20 +1,16 @@
 import createDebug from 'debug'
 import { createRoot, type Root } from 'react-dom/client'
 
-// Order matters: book-editor.css must load last to win its ties with tokens.css
-import '@/runtime/tokens.css'
-import '@/runtime/fonts.css'
-import '@/runtime/topbar.css'
-import '@/runtime/book-editor.css'
-
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
 import { Editor, type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/Editor'
 import { getPreviewBridge } from '@/client/preview-bridge'
-import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 // Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
 import '@/client/resolve-book'
+// Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
+import '@/client/runtime-css-reload'
+import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 
 const debug = createDebug('shelfmade:preview-perf')
 

@@ -4,7 +4,6 @@ import { extname, resolve } from 'node:path'
 import { type Plugin, type ViteDevServer } from 'vite'
 
 import { resolveBooksViaVite } from '@/engine/books'
-import { RUNTIME_DIR } from '@/engine/render'
 
 // Served as-is, bypassing Vite's transform pipeline
 const MIME_TYPES: Record<string, string> = {
@@ -74,7 +73,7 @@ export function shelfmadeBookStylesheets(root: string): Plugin {
 
         // Same JS-wrapping problem, for component CSS served via Vite's own /@fs/ passthrough
         const fsMatch = /^\/@fs\/(.+\.css)$/.exec(request.url ?? '')
-        if (fsMatch && !resolve(`/${fsMatch[1]}`).startsWith(RUNTIME_DIR)) {
+        if (fsMatch) {
           serveFile(`/${fsMatch[1]}`, response, next)
           return
         }
