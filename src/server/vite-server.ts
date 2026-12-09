@@ -178,7 +178,9 @@ export async function startViteServer(
 
   // Static asset routes
   server.middlewares.use((request, response, next) => {
-    const match = request.method === 'GET' ? /^\/shelfmade\/(.+)$/.exec(request.url ?? '') : null
+    // Strip the cache-busting query string a runtime CSS reload appends to the href
+    const pathname = (request.url ?? '').split('?')[0] ?? ''
+    const match = request.method === 'GET' ? /^\/shelfmade\/(.+)$/.exec(pathname) : null
     const [, assetPath] = match ?? []
 
     if (assetPath === undefined) {

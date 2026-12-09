@@ -12,8 +12,10 @@
   <body>
     __SHELFMADE_TOPBAR__
     <div class="editor-layout">
-      <div id="activity-bar-root"></div>
-      <div id="chapter-nav-root"></div>
+      <!-- Placeholder reserves the real width before ActivityBar mounts and replaces it, avoiding a layout shift -->
+      <div id="activity-bar-root"><nav class="activity-bar"></nav></div>
+      <!-- Placeholder reserves the real width before ChapterNav mounts and replaces it, avoiding a layout shift -->
+      <div id="chapter-nav-root"><nav class="chapter-nav"></nav></div>
       <div id="editor-root"></div>
       __SHELFMADE_BOOK_ROOT__
     </div>
