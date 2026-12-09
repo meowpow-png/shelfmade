@@ -16,7 +16,7 @@ interface FieldNotesFixture {
   source: (file: string) => string
 }
 
-interface FieldNotesFixtures {
+export interface FieldNotesFixtures {
   fieldNotes: FieldNotesFixture
 }
 
