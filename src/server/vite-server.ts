@@ -1,3 +1,4 @@
+import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import mdx from '@mdx-js/rollup'
 import react from '@vitejs/plugin-react'
@@ -37,6 +38,54 @@ const PACKAGE_ROOT = resolve(__dirname, '../..')
 const onError = (next: (error?: unknown) => void) => (error: unknown) =>
   next(error instanceof Error ? error : new Error(String(error)))
 
+// Shared shape for GET routes that resolve a slug to body-or-404 content
+const contentRoute = (
+  server: ViteDevServer,
+  pattern: RegExp,
+  contentType: string,
+  cacheControl: string,
+  handler: (slug: string) => Promise<string | null>,
+) =>
+  server.middlewares.use((request, response, next) => {
+    const match = request.method === 'GET' ? pattern.exec(request.url ?? '') : null
+    const [, slug] = match ?? []
+
+    if (slug === undefined) {
+      next()
+      return
+    }
+
+    handler(slug).then((body) => {
+      if (body === null) {
+        response.statusCode = 404
+        response.end('Not found')
+        return
+      }
+
+      response.setHeader('Content-Type', contentType)
+      response.setHeader('Cache-Control', cacheControl)
+      response.end(body)
+    }, onError(next))
+  })
+
+// Params cast is safe since every pattern here uses fixed, non-optional capture groups
+const route = <Params extends string[]>(
+  server: ViteDevServer,
+  method: string,
+  pattern: RegExp,
+  handler: (params: Params, request: IncomingMessage, response: ServerResponse) => Promise<void>,
+) =>
+  server.middlewares.use((request, response, next) => {
+    const match = request.method === method ? pattern.exec(request.url ?? '') : null
+
+    if (match === null) {
+      next()
+      return
+    }
+
+    handler(match.slice(1) as Params, request, response).catch(onError(next))
+  })
+
 export async function startViteServer(
   root: string,
   port: number,
@@ -73,6 +122,7 @@ export async function startViteServer(
   installRuntimeAssetReload(server, runtimeDir)
   await installBookStylesheetReload(server, root)
 
+  // Page routes
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {
       next()
@@ -86,75 +136,19 @@ export async function startViteServer(
   })
 
   // Body-only SSR, for re-paginating a cached frame without reloading it
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'GET' ? /^\/([^/]+)-preview-body$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    servePreviewBody(server, root, slug).then((html) => {
-      if (html === null) {
-        response.statusCode = 404
-        response.end('Not found')
-        return
-      }
-
-      response.setHeader('Content-Type', 'text/html')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(html)
-    }, onError(next))
-  })
+  contentRoute(server, /^\/([^/]+)-preview-body$/, 'text/html', 'no-store', (slug) =>
+    servePreviewBody(server, root, slug),
+  )
 
   // Fresh chapter snapshot, for the editor pane to re-sync after an external file edit
-  server.middlewares.use((request, response, next) => {
-    const match = request.method === 'GET' ? /^\/([^/]+)-chapters$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    serveChapters(server, root, slug).then((json) => {
-      if (json === null) {
-        response.statusCode = 404
-        response.end('Not found')
-        return
-      }
-
-      response.setHeader('Content-Type', 'application/json')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(json)
-    }, onError(next))
-  })
+  contentRoute(server, /^\/([^/]+)-chapters$/, 'application/json', 'no-store', (slug) =>
+    serveChapters(server, root, slug),
+  )
 
   // Scriptless shell for the frame that only displays already-paginated content
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'GET' ? /^\/([^/]+)-display-frame$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    serveDisplayFrame(server, root, slug).then((html) => {
-      if (html === null) {
-        response.statusCode = 404
-        response.end('Not found')
-        return
-      }
-
-      response.setHeader('Content-Type', 'text/html')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(html)
-    }, onError(next))
-  })
+  contentRoute(server, /^\/([^/]+)-display-frame$/, 'text/html', 'no-store', (slug) =>
+    serveDisplayFrame(server, root, slug),
+  )
 
   server.middlewares.use((request, response, next) => {
     const match = request.method === 'GET' ? /^\/([^/]+)\.html$/.exec(request.url ?? '') : null
@@ -178,30 +172,11 @@ export async function startViteServer(
   })
 
   // Flat path since renderDocument's relative hrefs only resolve one segment deep
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'GET' ? /^\/([^/]+)-preview-frame$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
+  contentRoute(server, /^\/([^/]+)-preview-frame$/, 'text/html', 'no-store', (slug) =>
+    servePreviewFrame(server, root, slug),
+  )
 
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    servePreviewFrame(server, root, slug).then((html) => {
-      if (html === null) {
-        response.statusCode = 404
-        response.end('Not found')
-        return
-      }
-
-      response.setHeader('Content-Type', 'text/html')
-      // Guard against a stale cached response
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(html)
-    }, onError(next))
-  })
-
+  // Static asset routes
   server.middlewares.use((request, response, next) => {
     const match = request.method === 'GET' ? /^\/shelfmade\/(.+)$/.exec(request.url ?? '') : null
     const [, assetPath] = match ?? []
@@ -232,128 +207,64 @@ export async function startViteServer(
     serveBookAsset(server, root, slug, assetPath, response, next).catch(onError(next))
   })
 
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'PUT'
-        ? /^\/books\/([^/]+)\/chapters\/([^/]+)$/.exec(request.url ?? '')
-        : null
-    const [, slug, chapterSlug] = match ?? []
+  // Chapter routes
+  route(server, 'POST', /^\/books\/([^/]+)\/chapters$/, ([slug]: [string], _request, response) =>
+    createChapter(server, root, slug, response),
+  )
 
-    if (slug === undefined || chapterSlug === undefined) {
-      next()
-      return
-    }
-
-    saveChapter(server, root, slug, chapterSlug, request, response).catch(onError(next))
-  })
+  route(
+    server,
+    'PUT',
+    /^\/books\/([^/]+)\/chapters\/([^/]+)$/,
+    ([slug, chapterSlug]: [string, string], request, response) =>
+      saveChapter(server, root, slug, chapterSlug, request, response),
+  )
 
   // Renders live editor content, decoupled from saveChapter's success or failure
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'POST'
-        ? /^\/books\/([^/]+)\/chapters\/([^/]+)\/preview$/.exec(request.url ?? '')
-        : null
-    const [, slug, chapterSlug] = match ?? []
+  route(
+    server,
+    'POST',
+    /^\/books\/([^/]+)\/chapters\/([^/]+)\/preview$/,
+    ([slug, chapterSlug]: [string, string], request, response) =>
+      previewChapter(server, root, slug, chapterSlug, request, response),
+  )
 
-    if (slug === undefined || chapterSlug === undefined) {
-      next()
-      return
-    }
+  route(
+    server,
+    'PUT',
+    /^\/books\/([^/]+)\/chapters\/([^/]+)\/title$/,
+    ([slug, chapterSlug]: [string, string], request, response) =>
+      renameChapter(server, root, slug, chapterSlug, request, response),
+  )
 
-    previewChapter(server, root, slug, chapterSlug, request, response).catch(onError(next))
-  })
+  route(
+    server,
+    'PUT',
+    /^\/books\/([^/]+)\/chapters\/([^/]+)\/order$/,
+    ([slug, chapterSlug]: [string, string], request, response) =>
+      reorderChapter(server, root, slug, chapterSlug, request, response),
+  )
 
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'DELETE'
-        ? /^\/books\/([^/]+)\/chapters\/([^/]+)$/.exec(request.url ?? '')
-        : null
-    const [, slug, chapterSlug] = match ?? []
+  route(
+    server,
+    'DELETE',
+    /^\/books\/([^/]+)\/chapters\/([^/]+)$/,
+    ([slug, chapterSlug]: [string, string], _request, response) =>
+      deleteChapter(server, root, slug, chapterSlug, response),
+  )
 
-    if (slug === undefined || chapterSlug === undefined) {
-      next()
-      return
-    }
+  // Book routes
+  route(server, 'POST', /^\/books$/, (_params: [], request, response) =>
+    createBook(root, request, response),
+  )
 
-    deleteChapter(server, root, slug, chapterSlug, response).catch(onError(next))
-  })
+  route(server, 'PUT', /^\/books\/([^/]+)\/title$/, ([slug]: [string], request, response) =>
+    renameBook(server, root, slug, request, response),
+  )
 
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'PUT'
-        ? /^\/books\/([^/]+)\/chapters\/([^/]+)\/order$/.exec(request.url ?? '')
-        : null
-    const [, slug, chapterSlug] = match ?? []
-
-    if (slug === undefined || chapterSlug === undefined) {
-      next()
-      return
-    }
-
-    reorderChapter(server, root, slug, chapterSlug, request, response).catch(onError(next))
-  })
-
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'PUT'
-        ? /^\/books\/([^/]+)\/chapters\/([^/]+)\/title$/.exec(request.url ?? '')
-        : null
-    const [, slug, chapterSlug] = match ?? []
-
-    if (slug === undefined || chapterSlug === undefined) {
-      next()
-      return
-    }
-
-    renameChapter(server, root, slug, chapterSlug, request, response).catch(onError(next))
-  })
-
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'POST' ? /^\/books\/([^/]+)\/chapters$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    createChapter(server, root, slug, response).catch(onError(next))
-  })
-
-  server.middlewares.use((request, response, next) => {
-    if (request.method !== 'POST' || request.url !== '/books') {
-      next()
-      return
-    }
-
-    createBook(root, request, response).catch(onError(next))
-  })
-
-  server.middlewares.use((request, response, next) => {
-    const match =
-      request.method === 'PUT' ? /^\/books\/([^/]+)\/title$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    renameBook(server, root, slug, request, response).catch(onError(next))
-  })
-
-  server.middlewares.use((request, response, next) => {
-    const match = request.method === 'DELETE' ? /^\/books\/([^/]+)$/.exec(request.url ?? '') : null
-    const [, slug] = match ?? []
-
-    if (slug === undefined) {
-      next()
-      return
-    }
-
-    deleteBook(server, root, slug, response).catch(onError(next))
-  })
+  route(server, 'DELETE', /^\/books\/([^/]+)$/, ([slug]: [string], _request, response) =>
+    deleteBook(server, root, slug, response),
+  )
 
   await server.listen()
   server.printUrls()
