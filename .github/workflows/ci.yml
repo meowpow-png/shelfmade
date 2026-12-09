@@ -142,7 +142,7 @@ jobs:
       - name: Run tests
         id: test
         continue-on-error: true
-        run: npm test -- --project=${{ matrix.browser }} --project=${{ matrix.browser }}-book-integration
+        run: npm test -- --project=${{ matrix.browser }}-pagination --project=${{ matrix.browser }}-integration
 
       - name: Smoke test sample book
         id: smoke
