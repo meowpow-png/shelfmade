@@ -1,6 +1,6 @@
 import { existsSync, unlinkSync } from 'node:fs'
 
-import { EDITOR_SAVE_DEBOUNCE_MS } from '../../src/cli/vite-server'
+import { EDITOR_SAVE_DEBOUNCE_MS } from '@/cli/vite-server'
 import { chapterPath } from '../book-sandbox'
 import { chapterDeletionPort, expect, test } from './test'
 

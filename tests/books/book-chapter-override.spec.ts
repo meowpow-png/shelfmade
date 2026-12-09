@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { resolveBooks } from '../../src/engine/books'
+import { resolveBooks } from '@/engine/books'
 import { chapterPath, createBookSandbox } from '../book-sandbox'
 
 test('a chapter override replaces only that chapter, leaving siblings and disk untouched', async () => {

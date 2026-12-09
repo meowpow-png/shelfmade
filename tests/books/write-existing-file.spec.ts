@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-import { writeExistingFile } from '../../src/cli/vite-server'
+import { writeExistingFile } from '@/cli/vite-server'
 import { chapterPath, createBookSandbox } from '../book-sandbox'
 
 test('writes to an existing file and returns true', () => {

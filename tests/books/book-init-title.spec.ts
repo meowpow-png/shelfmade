@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { init } from '../../src/cli/init'
+import { init } from '@/cli/init'
 
 test('a quote in the project name round-trips through book.json as valid JSON', () => {
   const parent = mkdtempSync(join(tmpdir(), 'shelfmade-init-'))

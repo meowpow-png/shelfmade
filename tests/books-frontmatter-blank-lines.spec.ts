@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { withOrder, withTitle } from '../src/engine/books'
+import { withOrder, withTitle } from '@/engine/books'
 
 test('withOrder preserves blank lines after frontmatter', () => {
   const source = '---\ntitle: "x"\n---\n\n\n\n# Hello\n'

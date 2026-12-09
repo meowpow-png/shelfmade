@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { resolveBooks } from '../../src/engine/books'
+import { resolveBooks } from '@/engine/books'
 import { expect, test } from './test'
 
 test('scaffolds book.json and an empty content dir, assigning an opaque slug', async ({

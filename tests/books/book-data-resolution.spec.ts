@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { resolveBooks } from '../../src/engine/books'
-import { resolvePageSize } from '../../src/engine/page-format'
+import { resolveBooks } from '@/engine/books'
+import { resolvePageSize } from '@/engine/page-format'
 import { createBookSandbox } from '../book-sandbox'
 
 test('a book folder with no book.json or book.config.ts gets sane defaults', async () => {

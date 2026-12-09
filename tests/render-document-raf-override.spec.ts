@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { renderDocument } from '../src/engine/document'
+import { renderDocument } from '@/engine/document'
 
 const baseOptions = {
   title: 'Test',

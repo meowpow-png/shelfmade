@@ -9,7 +9,7 @@ import {
 } from '@playwright/test'
 import { type ViteDevServer } from 'vite'
 
-import { startViteServer } from '../../src/cli/vite-server'
+import { startViteServer } from '@/cli/vite-server'
 import {
   acquireBookIntegrationLock,
   type BookSandbox,

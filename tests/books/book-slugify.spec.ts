@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { slugify } from '../../src/cli/init'
+import { slugify } from '@/cli/init'
 
 test('an accented Latin title is reduced to plain ASCII', () => {
   expect(slugify('Café Days')).toBe('cafe-days')

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { pruneMdxCache, readMdx } from '../../src/engine/mdx'
+import { pruneMdxCache, readMdx } from '@/engine/mdx'
 import { chapterPath } from '../book-sandbox'
 import { expect, test } from './test'
 

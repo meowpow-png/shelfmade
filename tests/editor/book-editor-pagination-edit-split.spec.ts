@@ -1,4 +1,4 @@
-import { EDITOR_SAVE_DEBOUNCE_MS, PREVIEW_REMOUNT_DEBOUNCE_MS } from '../../src/cli/vite-server'
+import { EDITOR_SAVE_DEBOUNCE_MS, PREVIEW_REMOUNT_DEBOUNCE_MS } from '@/cli/vite-server'
 import { expect, test } from './test'
 
 test('typing in a chapter does not leave a dangling empty split section behind', async ({

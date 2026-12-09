@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { withOrderLock } from '../../src/engine/books'
+import { withOrderLock } from '@/engine/books'
 import { waitForOrderLockRetry } from '../book-sandbox'
 import { expect, test } from './test'
 

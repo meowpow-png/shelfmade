@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { withTitle } from '../../src/engine/books'
-import { readMdx } from '../../src/engine/mdx'
+import { withTitle } from '@/engine/books'
+import { readMdx } from '@/engine/mdx'
 
 // Round-trips through the real parser so a "looks right as text" escaping bug still gets caught
 function roundTrip(initialSource: string, title: string): unknown {

@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '../src/engine/books'
+import { ORDER_LOCK_RETRY_EVENT, orderLockEvents } from '@/engine/books'
 
 export const SAMPLE_BOOK = resolve(__dirname, '../examples/sample-book')
 const PACKAGE_ROOT = resolve(__dirname, '..')

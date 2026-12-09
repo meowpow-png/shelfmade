@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { resolveBooks } from '../../src/engine/books'
-import { renderBooks } from '../../src/engine/render'
-import { loadConfig } from '../../src/config'
+import { resolveBooks } from '@/engine/books'
+import { renderBooks } from '@/engine/render'
+import { loadConfig } from '@/config'
 import { createBookSandbox } from '../book-sandbox'
 
 test('a component CSS import outside the book directory is collected for build/pdf', async () => {

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { withOrder } from '../../src/engine/books'
+import { withOrder } from '@/engine/books'
 import { type BookSandbox, chapterPath } from '../book-sandbox'
 import { customBaselinePort, expect, test } from './test'
 

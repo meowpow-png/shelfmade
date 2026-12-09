@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-import { resolveBooks } from '../../src/engine/books'
+import { resolveBooks } from '@/engine/books'
 import { createBookSandbox } from '../book-sandbox'
 
 function readBookJson(bookDir: string): unknown {

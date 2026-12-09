@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
-import { RUNTIME_ASSET_RELOAD_DEBOUNCE_MS } from '../../src/cli/vite-server'
+import { RUNTIME_ASSET_RELOAD_DEBOUNCE_MS } from '@/cli/vite-server'
 import { expect, runtimeOverridePort, test } from './test'
 
 function runtimeProbeDir(sandbox: { root: string }): string {
