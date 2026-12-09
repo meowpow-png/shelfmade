@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterPath } from '../../book-sandbox'
+import { expect, test } from '../test'
 
 test('deleting a chapter returns the remaining chapters and removes its file from disk', async ({
   bookOrderServer,

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
 
 test('an external edit to a clean chapter shows the banner and leaves the pane untouched', async ({

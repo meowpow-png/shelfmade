@@ -1,4 +1,4 @@
-import { expect, test } from './test'
+import { expect, test } from '../test'
 
 test('renaming only touches the title line, leaving order, body, and siblings untouched', async ({
   bookOrderServer,

@@ -1,8 +1,8 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { type APIResponse } from '@playwright/test'
 
-import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterPath } from '../../book-sandbox'
+import { expect, test } from '../test'
 
 interface ChapterPayload {
   slug: string

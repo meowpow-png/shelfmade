@@ -1,4 +1,4 @@
-import { expect, test } from '../books/test'
+import { expect, test } from '../test'
 
 test('clicking + New book opens the dialog with the title input focused and Create disabled', async ({
   bookCreateServer,

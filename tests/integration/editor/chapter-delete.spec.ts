@@ -1,7 +1,7 @@
 import { existsSync, unlinkSync } from 'node:fs'
 
 import { EDITOR_SAVE_DEBOUNCE_MS } from '@/server/pages'
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { chapterDeletionPort, expect, test } from './test'
 
 // Chapters disappear only by deleting their file on disk, not through an in-app action.

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
 import { chapterRepaginationCount, displayFrameText, getPageOffset } from './pagination-helpers'
 

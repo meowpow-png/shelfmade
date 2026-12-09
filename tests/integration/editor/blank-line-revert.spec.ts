@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
 
 test('typing then deleting blank lines at the top of a chapter saves back to the original content', async ({

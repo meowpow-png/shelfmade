@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { chapterDeletionPort, expect, test } from './test'
 
 test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })

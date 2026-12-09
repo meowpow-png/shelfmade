@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { type Page } from '@playwright/test'
 
-import { type BookSandbox, chapterPath } from '../book-sandbox'
+import { type BookSandbox, chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
 
 function chapterFiles(sandbox: BookSandbox): Set<string> {

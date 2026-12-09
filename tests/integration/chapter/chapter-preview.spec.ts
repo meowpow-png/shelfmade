@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
-import { chapterPath } from '../book-sandbox'
-import { expect, test } from './test'
+import { chapterPath } from '../../book-sandbox'
+import { expect, test } from '../test'
 
 test('a known chapter renders the submitted content, not the chapter on disk', async ({
   bookPreviewServer,

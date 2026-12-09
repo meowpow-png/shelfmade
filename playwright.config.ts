@@ -1,39 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const unitTests = [
-  /tests\/books\/book-chapter-override\.spec\.ts/,
-  /tests\/books\/book-component-css\.spec\.ts/,
-  /tests\/books\/book-create-dir\.spec\.ts/,
-  /tests\/books\/book-data-backfill\.spec\.ts/,
-  /tests\/books\/book-data-resolution\.spec\.ts/,
-  /tests\/books\/book-init-title\.spec\.ts/,
-  /tests\/books\/book-integration-lock\.spec\.ts/,
-  /tests\/books\/book-mdx-cache\.spec\.ts/,
-  /tests\/books\/book-order-backfill\.spec\.ts/,
-  /tests\/books\/book-slugify\.spec\.ts/,
-  /tests\/books\/book-title\.spec\.ts/,
-  /tests\/books\/build-runtime-assets\.spec\.ts/,
-  /tests\/books\/write-existing-file\.spec\.ts/,
-  /tests\/books-frontmatter-blank-lines\.spec\.ts/,
-  /tests\/render-document-raf-override\.spec\.ts/,
-]
+const unitTests = [/tests\/unit\/.*\.spec\.ts/]
 
 const paginationTests = [/tests\/pagination\/.*\.spec\.ts/]
 
-const integrationTests = [
-  /tests\/books\/book-order-reorder\.spec\.ts/,
-  /tests\/books\/book-order-concurrent-write\.spec\.ts/,
-  /tests\/books\/book-chapter-create\.spec\.ts/,
-  /tests\/books\/book-chapter-delete\.spec\.ts/,
-  /tests\/books\/book-chapter-rename\.spec\.ts/,
-  /tests\/books\/book-chapter-preview\.spec\.ts/,
-  /tests\/books\/book-component-css-dev\.spec\.ts/,
-  /tests\/books\/book-create\.spec\.ts/,
-  /tests\/books\/book-delete\.spec\.ts/,
-  /tests\/books\/book-empty-state\.spec\.ts/,
-  /tests\/books\/book-rename\.spec\.ts/,
-  /tests\/editor\/.*\.spec\.ts/,
-]
+const integrationTests = [/tests\/integration\/.*\.spec\.ts/]
 
 export default defineConfig({
   testDir: './tests',

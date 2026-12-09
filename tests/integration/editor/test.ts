@@ -15,7 +15,7 @@ import {
   type BookSandbox,
   createBookSandbox,
   SAMPLE_BOOK,
-} from '../book-sandbox'
+} from '../../book-sandbox'
 
 interface EditorServerOptions {
   portBase: number

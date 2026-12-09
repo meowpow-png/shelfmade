@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 
 import { HMR_REMOUNT_SUPPRESS_WINDOW_MS, PREVIEW_REMOUNT_DEBOUNCE_MS } from '@/server/pages'
-import { chapterPath } from '../book-sandbox'
+import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
 import { displayFrameText, replaceContent } from './pagination-helpers'
 
