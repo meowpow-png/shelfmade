@@ -4,7 +4,7 @@
   --color-backdrop: #000;
   --page-width: 148mm;
   --page-height: 210mm;
-  --font-sans: 'Manrope', sans-serif;
+  --font-sans: 'Manrope', 'Manrope Fallback', sans-serif;
   --font-serif: 'Source Serif 4', serif;
   --font-heading: 'Inter', sans-serif;
   --font-size-xs: 0.75rem;
