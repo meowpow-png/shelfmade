@@ -24,8 +24,8 @@ export interface Book {
   componentCss: string[]
 }
 
-// src/runtime in dev, dist/runtime when built (copied next to the compiled engine)
-export const RUNTIME_DIR = resolve(__dirname, '../runtime')
+// src/ sits next to dist/ both in this repo and in an installed package, same resolution as SRC_DIR
+export const RUNTIME_DIR = resolve(__dirname, '../../src/runtime')
 
 // pagedjs exports no subpaths, so the polyfill is located
 // relative to its resolved CommonJS entry (lib/index.cjs) instead.
