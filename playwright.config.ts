@@ -1,6 +1,26 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const bookIntegrationTests = [
+const unitTests = [
+  /tests\/books\/book-chapter-override\.spec\.ts/,
+  /tests\/books\/book-component-css\.spec\.ts/,
+  /tests\/books\/book-create-dir\.spec\.ts/,
+  /tests\/books\/book-data-backfill\.spec\.ts/,
+  /tests\/books\/book-data-resolution\.spec\.ts/,
+  /tests\/books\/book-init-title\.spec\.ts/,
+  /tests\/books\/book-integration-lock\.spec\.ts/,
+  /tests\/books\/book-mdx-cache\.spec\.ts/,
+  /tests\/books\/book-order-backfill\.spec\.ts/,
+  /tests\/books\/book-slugify\.spec\.ts/,
+  /tests\/books\/book-title\.spec\.ts/,
+  /tests\/books\/build-runtime-assets\.spec\.ts/,
+  /tests\/books\/write-existing-file\.spec\.ts/,
+  /tests\/books-frontmatter-blank-lines\.spec\.ts/,
+  /tests\/render-document-raf-override\.spec\.ts/,
+]
+
+const paginationTests = [/tests\/pagination\/.*\.spec\.ts/]
+
+const integrationTests = [
   /tests\/books\/book-order-reorder\.spec\.ts/,
   /tests\/books\/book-order-concurrent-write\.spec\.ts/,
   /tests\/books\/book-chapter-create\.spec\.ts/,
@@ -29,8 +49,12 @@ export default defineConfig({
   // Match the Chromium-based PDF rendering environment.
   projects: [
     {
-      name: 'chromium',
-      testIgnore: bookIntegrationTests,
+      name: 'unit',
+      testMatch: unitTests,
+    },
+    {
+      name: 'chromium-pagination',
+      testMatch: paginationTests,
       use: {
         ...devices['Desktop Chrome'],
         // The Docker image installs full Chromium rather than the headless shell.
@@ -40,13 +64,13 @@ export default defineConfig({
       },
     },
     {
-      name: 'firefox',
-      testIgnore: bookIntegrationTests,
+      name: 'firefox-pagination',
+      testMatch: paginationTests,
       use: devices['Desktop Firefox'],
     },
     {
-      name: 'chromium-book-integration',
-      testMatch: bookIntegrationTests,
+      name: 'chromium-integration',
+      testMatch: integrationTests,
       workers: 1,
       use: {
         ...devices['Desktop Chrome'],
@@ -55,8 +79,8 @@ export default defineConfig({
       },
     },
     {
-      name: 'firefox-book-integration',
-      testMatch: bookIntegrationTests,
+      name: 'firefox-integration',
+      testMatch: integrationTests,
       workers: 1,
       use: devices['Desktop Firefox'],
     },
