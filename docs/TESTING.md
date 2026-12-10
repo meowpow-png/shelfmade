@@ -30,6 +30,8 @@ Tests that read or write a book must create an isolated book sandbox through the
 
 Never mutate `examples/sample-book`. It is source material for sandboxes and local development, not a test workspace. Make all test-only edits in the sandbox.
 
+Use the sandbox for a disposable directory too, even when the test never touches real book content, so the whole suite shares one disposable-filesystem mechanism rather than one-off temp dirs. Skip the sandbox only when the filesystem state has nothing to do with a book at all, like the order lock's own lock files; reach for the narrower helper that state already has instead.
+
 Server-backed book tests reset automatically: before each test, the sandbox's book content and shared components are restored to the example book's pristine state, so a spec can freely create, delete, or edit files without cleaning up by hand. The reset fails the test, rather than passing silently, if anything is still out of sync afterward.
 
 Delete a file through the real delete route rather than a raw filesystem call when the deletion should be visible to a freshly navigated page. A raw delete immediately followed by a new page load can race the dev server's file watcher and hang; the delete route avoids this by updating the watcher synchronously.
