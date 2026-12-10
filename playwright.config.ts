@@ -6,6 +6,8 @@ const paginationTests = [/tests\/pagination\/.*\.spec\.ts/]
 
 const integrationTests = [/tests\/integration\/.*\.spec\.ts/]
 
+const buildTests = [/tests\/build\/.*\.spec\.ts/]
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -54,6 +56,15 @@ export default defineConfig({
       testMatch: integrationTests,
       workers: 1,
       use: devices['Desktop Firefox'],
+    },
+    {
+      name: 'build-setup',
+      testMatch: [/tests\/build\/build\.setup\.ts/],
+    },
+    {
+      name: 'build',
+      testMatch: buildTests,
+      dependencies: ['build-setup'],
     },
   ],
 })
