@@ -38,6 +38,17 @@ Server-backed book tests reset automatically: before each test, the sandbox's bo
 
 Delete a file through the real delete route rather than a raw filesystem call when the deletion should be visible to a freshly navigated page. A raw delete immediately followed by a new page load can race the dev server's file watcher and hang; the delete route avoids this by updating the watcher synchronously.
 
+## Deriving expected values
+
+When a test's expected value is itself a promise made elsewhere in source, derive it from that source instead of hardcoding a copy.
+
+A copied literal can drift from the real contract silently; a derived value fails loudly when the contract actually changes. This applies broadly, to filenames and directory names, not just full paths or numbers.
+
+- A `dist/` path: derive it from its real source, like a `package.json` field or the module that resolves it, rather than hardcoding a copy of the literal.
+- A fixed sleep's duration: size it from the real debounce or timeout constant, not a copied number. Export the constant from its source module and import it in the test, computing the wait as the constant plus a margin.
+
+If the constant lives in browser-only client code, wire it through the existing window-global-injection mechanism rather than hardcoding it. Keep the window property name distinct from its template placeholder, or the template engine's string replace corrupts the injected script.
+
 ## Server-backed book integration tests
 
 Server-backed book tests run only in the dedicated Chromium and Firefox integration projects. Each project has one worker, so its server-backed tests run serially instead of competing with one another. The unit and pagination projects are unaffected and remain fully parallel.
@@ -106,12 +117,6 @@ Prefer an event-driven wait over a fixed sleep: `expect.poll`, `page.waitForRequ
 
 - Proving an absence over a bounded window: no crash, no duplicate request, no stale state
 - Simulating an external delay, like a slow response or a slow-loading image
-
-When a fixed sleep is unavoidable, size it from the real debounce or timeout constant, not a copied number:
-
-- Export the constant from its source module and import it in the test; compute the wait as the constant plus a margin
-- If the constant lives in browser-only client code, wire it through the existing window-global-injection mechanism rather than hardcoding it
-- Keep the window property name distinct from its template placeholder, or the template engine's string replace corrupts the injected script
 
 ## Running tests
 
