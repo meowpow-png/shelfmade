@@ -44,6 +44,8 @@ Server-backed book tests run only in the dedicated Chromium and Firefox integrat
 
 The project configuration explicitly matches the chapter-reorder spec and all editor specs. When adding a server-backed book spec, add it to that matcher so it runs in the integration projects rather than the pagination or unit projects.
 
+Use serial mode only when tests genuinely depend on order.
+
 One worker per project does not stop the Chromium and Firefox integration projects from overlapping each other. Shared server fixtures guard against this with a cross-process **book-integration lock**, taken before creating a sandbox and starting Vite, and released during teardown:
 
 - Retries without blocking the event loop
@@ -125,18 +127,3 @@ When a fixed sleep is unavoidable, size it from the real debounce or timeout con
 | `npm test`                                   | Inside the container | What `just test` runs under the hood                                          |
 
 Note that agents already running in a Docker container cannot run `just test`, since it's a nested Docker command.
-
-## Adding or changing tests
-
-- Choose the smallest test layer that covers the behavior
-- Reuse or extend the relevant shared fixture instead of repeating setup
-- Use an isolated sandbox for any book reads or writes
-- Never edit an example book
-- Add server-backed specs to the book-integration matcher
-- Reuse the shared server fixture and lock; only give a spec its own dedicated server for a genuine functional reason
-- Use serial mode only when tests genuinely depend on order
-- Rely on the automatic sandbox reset between tests; only add your own reset if the spec sets up a non-pristine baseline
-- Delete files through the real route instead of a raw filesystem call
-- Favor an event-driven wait over a fixed sleep
-- If a sleep is unavoidable, derive it from a real exported constant, not a copied number
-- Read `dist/` through a shared helper rather than a one-off read per spec
