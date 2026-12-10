@@ -145,7 +145,7 @@ jobs:
         run: >
           npm test -- --project=${{ matrix.browser }}-pagination
           --project=${{ matrix.browser }}-integration
-          ${{ matrix.browser == 'chromium' && '--project=unit' || '' }}
+          ${{ matrix.browser == 'chromium' && '--project=unit --project=build --no-deps' || '' }}
 
       - name: Smoke test sample book
         id: smoke
