@@ -1,7 +1,11 @@
 import { basename, extname, resolve } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
+import { linkedStylesheets } from '@/engine/assets'
 import { resolveBooksViaVite } from '@/engine/books'
+import { PACKAGE_ROOT } from '@/package-root'
+
+const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 
 // Swallows chokidar's own unlink once deleteChapter has already front-run that path
 export const suppressedUnlinks = new WeakMap<ViteDevServer, Set<string>>()
@@ -19,13 +23,10 @@ export function installUnlinkSuppression(server: ViteDevServer) {
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
 export const RUNTIME_ASSET_RELOAD_DEBOUNCE_MS = 100
 
-// Loaded via <link> in book.html/index.html; an edit swaps the link's href in place instead of reloading
-const CHROME_CSS_FILES = new Set([
-  'tokens.css',
-  'fonts.css',
-  'topbar.css',
-  'book-editor.css',
-  'index.css',
+// Derived from book.html/index.html's own <link> tags so it can't drift from them
+export const CHROME_CSS_FILES = new Set([
+  ...linkedStylesheets(resolve(SRC_DIR, 'client/book.html')),
+  ...linkedStylesheets(resolve(SRC_DIR, 'client/index.html')),
 ])
 
 // Watches runtimeDir manually since shelfmade/:assetPath sits outside Vite's module graph
