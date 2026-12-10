@@ -53,6 +53,12 @@ export function init(root: string, link: boolean) {
 }
 
 function templateFiles() {
+  if (!existsSync(TEMPLATE_DIR)) {
+    throw new Error(
+      `Template directory not found at ${TEMPLATE_DIR}. This shelfmade install may be corrupted; try reinstalling.`,
+    )
+  }
+
   return readdirSync(TEMPLATE_DIR, {
     recursive: true,
     encoding: 'utf-8',
