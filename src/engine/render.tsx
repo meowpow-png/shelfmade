@@ -7,6 +7,7 @@ import { copyAssets } from '@/engine/assets'
 import { renderDocument, renderIndex } from '@/engine/document'
 import { BookOpenIcon } from '@/engine/BookOpenIcon'
 import { type PageSize } from '@/engine/page-format'
+import { PACKAGE_ROOT } from '@/package-root'
 
 export interface Book {
   slug: string
@@ -24,8 +25,7 @@ export interface Book {
   componentCss: string[]
 }
 
-// src/ sits next to dist/ both in this repo and in an installed package, same resolution as SRC_DIR
-export const RUNTIME_DIR = resolve(__dirname, '../../src/runtime')
+export const RUNTIME_DIR = join(PACKAGE_ROOT, 'src/runtime')
 
 // pagedjs exports no subpaths, so the polyfill is located
 // relative to its resolved CommonJS entry (lib/index.cjs) instead.

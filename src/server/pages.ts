@@ -6,9 +6,9 @@ import { type ViteDevServer } from 'vite'
 
 import { type ChapterOverride, resolveBooksViaVite } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
+import { PACKAGE_ROOT } from '@/package-root'
 
-// src/ next to dist/ when built, or this package's own src/ in dev
-const SRC_DIR = resolve(__dirname, '../../src')
+const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 
 const debug = createDebug('shelfmade:preview-perf')
 

@@ -7,6 +7,7 @@ import remarkMdxFrontmatter from 'remark-mdx-frontmatter'
 import { createServer, type ViteDevServer } from 'vite'
 
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
+import { PACKAGE_ROOT } from '@/package-root'
 import { createBook, deleteBook, renameBook } from '@/server/editor/books'
 import {
   createChapter,
@@ -31,9 +32,7 @@ import {
   installUnlinkSuppression,
 } from '@/server/watch'
 
-// src/ next to dist/ when built, or this package's own src/ in dev
-const SRC_DIR = resolve(__dirname, '../../src')
-const PACKAGE_ROOT = resolve(__dirname, '../..')
+const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 
 const onError = (next: (error?: unknown) => void) => (error: unknown) =>
   next(error instanceof Error ? error : new Error(String(error)))

@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join } from 'node:path'
 
-const SVG_PATH = resolve(__dirname, '../assets/icons/book-open.svg')
+import { PACKAGE_ROOT } from '@/package-root'
+
+const SVG_PATH = join(PACKAGE_ROOT, 'dist/assets/icons/book-open.svg')
 
 if (!existsSync(SVG_PATH)) {
   throw new Error(

@@ -2,9 +2,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, join, relative, sep } from 'node:path'
 
 import { displayPath } from '@/cli/display-path'
+import { PACKAGE_ROOT } from '@/package-root'
 
-// dist/cli/init.js sits two levels below the package root
-const PACKAGE_ROOT = join(__dirname, '../..')
 const TEMPLATE_DIR = join(PACKAGE_ROOT, 'template')
 
 // npm leaves .gitignore files out of published packages,
