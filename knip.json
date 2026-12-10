@@ -6,7 +6,8 @@
     "src/client/index-page.tsx",
     "src/client/render-index.tsx",
     "src/client/render-book.tsx",
-    "src/client/render-preview-frame.tsx"
+    "src/client/render-preview-frame.tsx",
+    "tests/build/build.setup.ts"
   ],
   "ignore": ["examples/**", "template/**"]
 }
