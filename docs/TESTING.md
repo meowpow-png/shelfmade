@@ -6,21 +6,23 @@ This document covers project-specific instructions for writing, running, and mai
 
 All tests use Playwright, but they do different jobs:
 
-| Test type                                | What it does                                                               | Use it for                                                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| **Unit-style tests**                     | Call the code directly, without starting a browser or server               | Focused engine behavior, including cases that only need an isolated filesystem sandbox |
-| **Browser pagination tests**             | Open small HTML/CSS fixtures and check the generated pages                 | Pagination rules and layout regressions                                                |
-| **Server-backed book integration tests** | Start Vite with an isolated book sandbox and drive the HTTP or editor flow | Server, file changes, editor interactions, or request handlers                         |
+| Test type                                | What it does                                                                         | Use it for                                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| **Unit-style tests**                     | Call the code directly, without starting a browser or server                         | Focused engine behavior, including cases that only need an isolated filesystem sandbox         |
+| **Browser pagination tests**             | Open small HTML/CSS fixtures and check the generated pages                           | Pagination rules and layout regressions                                                        |
+| **Server-backed book integration tests** | Start Vite with an isolated book sandbox and drive the HTTP or editor flow           | Server, file changes, editor interactions, or request handlers                                 |
+| **Build and packaging tests**            | Read `dist/`'s own contents after a real build, without starting a browser or server | Catching output that drifts from source, independent of whether anything downstream still runs |
 
-Start with the smallest layer that covers the change: test direct logic directly, reach for a pagination fixture when layout matters, and use a server-backed sandbox only when the running book or editor flow matters.
+Start with the smallest layer that covers the change: test direct logic directly, reach for a pagination fixture when layout matters, use a server-backed sandbox only when the running book or editor flow matters, and reach for a build test only when the thing to verify is `dist/`'s own output.
 
 Each type maps to its own Playwright project:
 
 - `unit` for unit-style tests
 - `chromium-pagination`/`firefox-pagination` for browser pagination tests
 - `chromium-integration`/`firefox-integration` for server-backed book integration tests
+- `build` for build and packaging tests
 
-The `unit` project never opens a browser, but it still runs on Playwright rather than a separate runner like Vitest, so the whole suite stays on one runner and one config; see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why.
+Neither `unit` nor `build` project ever opens a browser, but both still run on Playwright rather than a separate runner like Vitest, so the whole suite stays on one runner and one config; see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why.
 
 ## Fixtures and sandboxes
 
@@ -83,6 +85,19 @@ Chapter-order writes use a per-content-directory lock (the **order lock**), dist
 
 Reorder coverage also checks the resulting file changes through the running server.
 
+## Build and packaging tests
+
+Build tests assert that a real `npm run build` produces the right `dist/` output, files present, structure correct, independent of whether anything downstream actually works.
+
+They don't start a browser or server, and they don't compare `dist/` against `src/`; a test that does either of those is a regression or integration test, not a build test, even if it happens to touch `dist/`.
+
+Unlike the other three types, build tests depend on a real build having already run. Two things guarantee that, not either/or:
+
+- A build always runs before the `build` project does, automatically, wherever it's selected, in CI, through `just test`, or for a single filtered file
+- Each build test also asserts `dist/` exists and fails with a clear message telling the author to run `npm run build`, as cheap defense-in-depth in case the first guarantee is ever broken
+
+Read `dist/` through a shared helper rather than one-off reads scattered per spec.
+
 ## Waiting for async behavior
 
 Prefer an event-driven wait over a fixed sleep: `expect.poll`, `page.waitForRequest`/`waitForResponse`, or a web-first `expect(locator)` assertion, which already retries. A fixed sleep is only legitimate for two shapes, since neither has a done event to wait on:
@@ -104,6 +119,7 @@ When a fixed sleep is unavoidable, size it from the real debounce or timeout con
 | `npm run test:unit`                          | Inside the container | Runs only the `unit` project                                                  |
 | `npm run test:pagination`                    | Inside the container | Runs `chromium-pagination` and `firefox-pagination`                           |
 | `npm run test:integration`                   | Inside the container | Runs `chromium-integration` and `firefox-integration`                         |
+| `npm run test:build`                         | Inside the container | Runs only `build` project                                                     |
 | `just test`                                  | Host only            | Starts dedicated Playwright container and runs the full suite                 |
 | `just playwright npm run test:unit`          | Host only            | Runs a single layer through the dedicated container                           |
 | `npm test`                                   | Inside the container | What `just test` runs under the hood                                          |
@@ -123,3 +139,4 @@ Note that agents already running in a Docker container cannot run `just test`, s
 - Delete files through the real route instead of a raw filesystem call
 - Favor an event-driven wait over a fixed sleep
 - If a sleep is unavoidable, derive it from a real exported constant, not a copied number
+- Read `dist/` through a shared helper rather than a one-off read per spec
