@@ -104,6 +104,8 @@ Build tests assert that a real `npm run build` produces the right `dist/` output
 
 They don't start a browser or server, and they don't compare `dist/` against `src/`; a test that does either of those is a regression or integration test, not a build test, even if it happens to touch `dist/`.
 
+Write a new one whenever a change adds or shifts a promise about `dist/`'s shape, something now expects a file, directory, or path to exist post-build that wasn't promised before. The test is warranted if nothing else would catch that promise going unfulfilled before a real user does.
+
 Unlike the other three types, build tests depend on a real build having already run. Two things guarantee that, not either/or:
 
 - A build always runs before the `build` project does, automatically, wherever it's selected, in CI, through `just test`, or for a single filtered file
