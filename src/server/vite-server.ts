@@ -135,6 +135,7 @@ export async function startViteServer(
 
     serveIndexPage(chrome, root, request.url).then((html) => {
       response.setHeader('Content-Type', 'text/html')
+      response.setHeader('Cache-Control', 'no-store')
       response.end(html)
     }, onError(next))
   })
@@ -161,6 +162,7 @@ export async function startViteServer(
       }
 
       response.setHeader('Content-Type', 'text/html')
+      response.setHeader('Cache-Control', 'no-store')
       response.end(html)
     }, onError(next))
   })

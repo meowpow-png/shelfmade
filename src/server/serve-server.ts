@@ -104,6 +104,7 @@ export async function startServeServer(root: string, port: number) {
 
       serveIndexPage(chrome, root, request.url).then((html) => {
         response.setHeader('Content-Type', 'text/html')
+        response.setHeader('Cache-Control', 'no-store')
         response.end(html)
       }, onError(next))
     },
@@ -130,6 +131,7 @@ export async function startServeServer(root: string, port: number) {
         }
 
         response.setHeader('Content-Type', 'text/html')
+        response.setHeader('Cache-Control', 'no-store')
         response.end(html)
       }, onError(next))
     },
