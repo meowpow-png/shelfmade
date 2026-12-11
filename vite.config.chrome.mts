@@ -24,7 +24,11 @@ export default defineConfig({
         manualChunks: (id) => {
           if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/'))
             return 'vendor-react'
-          if (id.includes('/node_modules/radix-ui/')) return 'vendor-radix-ui'
+          if (id.includes('radix-ui')) return 'vendor-radix-ui'
+          // Own code shared by both entries; unmatched, it auto-names after whichever icon lands in it first
+          if (id.includes('/src/generated/icons/') || id.includes('/src/components/'))
+            return 'chrome-shared'
+          if (id.includes('/src/client/Editor.tsx')) return 'editor'
         },
       },
     },

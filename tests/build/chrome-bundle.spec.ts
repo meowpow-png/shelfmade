@@ -41,28 +41,29 @@ test('the chrome bundle manifest ships one built file per configured entry', asy
   }
 })
 
-test('book-page dynamically imports the Editor chunk, and the chunk ships', async () => {
+test('book-page dynamically imports the editor chunk, and the chunk ships', async () => {
   const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
     string,
     ManifestEntry
   >
 
   const bookPage = Object.values(manifest).find((entry) => entry.name === 'book-page')
-  expect(bookPage?.dynamicImports).toContain('src/client/Editor.tsx')
+  const [editorKey, editorEntry] = Object.entries(manifest).find(
+    ([, entry]) => entry.name === 'editor',
+  )!
 
-  const editorEntry = manifest['src/client/Editor.tsx']
-  expect(editorEntry?.isDynamicEntry).toBe(true)
-  expect(distExists('client', editorEntry!.file)).toBe(true)
+  expect(bookPage?.dynamicImports).toContain(editorKey)
+  expect(distExists('client', editorEntry.file)).toBe(true)
 })
 
-test("book-page's own chunk excludes CodeMirror; the deferred Editor chunk carries it", async () => {
+test("book-page's own chunk excludes CodeMirror; the deferred editor chunk carries it", async () => {
   const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
     string,
     ManifestEntry
   >
 
   const bookPage = Object.values(manifest).find((entry) => entry.name === 'book-page')!
-  const editorEntry = manifest['src/client/Editor.tsx']!
+  const editorEntry = Object.values(manifest).find((entry) => entry.name === 'editor')!
 
   const bookPageSource = readDist('client', bookPage.file)
   const editorSource = readDist('client', editorEntry.file)
