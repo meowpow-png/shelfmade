@@ -1,6 +1,6 @@
-import { PencilIcon } from '@/client/PencilIcon'
+import { PencilIcon } from '@/generated/icons/PencilIcon'
 import { RowMenu } from '@/client/RowMenu'
-import { TrashIcon } from '@/client/TrashIcon'
+import { TrashIcon } from '@/generated/icons/TrashIcon'
 
 interface BookRowMenuProps {
   title: string

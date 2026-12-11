@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 import { BookDeleteDialog } from '@/client/BookDeleteDialog'
-import { BookOpenIcon } from '@/client/BookOpenIcon'
+import { BookOpenIcon } from '@/generated/icons/BookOpenIcon'
 import { BookRowMenu } from '@/client/BookRowMenu'
 import { NewBookDialog } from '@/client/NewBookDialog'
 

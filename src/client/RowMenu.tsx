@@ -2,7 +2,7 @@ import { type ReactNode } from 'react'
 
 import { DropdownMenu } from 'radix-ui'
 
-import { EllipsisVerticalIcon } from '@/client/EllipsisVerticalIcon'
+import { EllipsisVerticalIcon } from '@/generated/icons/EllipsisVerticalIcon'
 
 interface RowMenuItem {
   label: string

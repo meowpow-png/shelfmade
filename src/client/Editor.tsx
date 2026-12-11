@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import createDebug from 'debug'
 
-import { BookOpenIcon } from '@/client/BookOpenIcon'
+import { BookOpenIcon } from '@/generated/icons/BookOpenIcon'
 import { getChaptersStore } from '@/client/chapters-store'
 import { baseExtensions } from '@/client/editor-extensions'
 import { editorTheme } from '@/client/editor-theme'
