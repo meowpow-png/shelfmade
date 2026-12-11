@@ -97,7 +97,7 @@ export interface App {
 }
 
 // Owns everything shared by dev and serve; only the Chrome-specific page routes live elsewhere
-export function createApp(root: string, httpServer: HttpServer): App {
+export function createApp(root: string, httpServer: HttpServer, mode: 'dev' | 'serve'): App {
   const contentWatcher = watchFiles([], { ignoreInitial: true })
   installUnlinkSuppression(contentWatcher)
   installChapterContentReload(contentWatcher, root, httpServer)
@@ -136,7 +136,8 @@ export function createApp(root: string, httpServer: HttpServer): App {
           ? PAGED_POLYFILL
           : resolve(RUNTIME_DIR, assetPath)
 
-      serveFile(path, response, next)
+      // serve ships these fixed for the process's lifetime; only dev live-swaps them via runtime-css-reload.ts
+      serveFile(path, response, next, mode === 'serve' ? 'public, max-age=3600' : 'no-store')
     },
 
     // Pre-built chrome assets shipped with the package; dev serves its entry from source instead
@@ -149,7 +150,13 @@ export function createApp(root: string, httpServer: HttpServer): App {
         return
       }
 
-      serveFile(resolve(PACKAGE_ROOT, 'dist/client/assets', assetPath), response, next)
+      // Filenames are content-hashed by the chrome build, so a stale cache can never serve wrong content
+      serveFile(
+        resolve(PACKAGE_ROOT, 'dist/client/assets', assetPath),
+        response,
+        next,
+        'public, max-age=31536000, immutable',
+      )
     },
 
     // A book project's own component CSS, requested by absolute path; pagedjs's Polisher XHRs this as raw CSS

@@ -93,7 +93,7 @@ const route =
 export async function startServeServer(root: string, port: number) {
   const chrome = loadChrome()
   const httpServer = createHttpServer()
-  const app = createApp(root, httpServer)
+  const app = createApp(root, httpServer, 'serve')
 
   const pages = compose([
     (request, response, next) => {

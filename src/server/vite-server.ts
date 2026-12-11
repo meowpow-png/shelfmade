@@ -117,7 +117,7 @@ export async function startViteServer(
   installRuntimeAssetReload(server, runtimeDir)
   await installBookStylesheetReload(server, root)
 
-  const app = createApp(root, httpServer)
+  const app = createApp(root, httpServer, 'dev')
 
   // Entry served straight from source so editing a chrome component HMRs instead of rebuilding
   const chrome: Chrome = {

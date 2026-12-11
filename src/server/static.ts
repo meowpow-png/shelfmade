@@ -18,7 +18,13 @@ const MIME_TYPES: Record<string, string> = {
   '.woff': 'font/woff',
 }
 
-export function serveFile(path: string, response: ServerResponse, next: () => void) {
+export function serveFile(
+  path: string,
+  response: ServerResponse,
+  next: () => void,
+  // Guard against a stale cached response, same as the HTML-serving route
+  cacheControl = 'no-store',
+) {
   if (!existsSync(path)) {
     next()
     return
@@ -26,8 +32,7 @@ export function serveFile(path: string, response: ServerResponse, next: () => vo
 
   const contentType = MIME_TYPES[extname(path)]
   if (contentType) response.setHeader('Content-Type', contentType)
-  // Guard against a stale cached response, same as the HTML-serving route
-  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Cache-Control', cacheControl)
   createReadStream(path).pipe(response)
 }
 
