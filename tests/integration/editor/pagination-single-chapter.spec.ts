@@ -1,7 +1,7 @@
 import { unlinkSync } from 'node:fs'
 
 import { type BookSandbox, chapterPath } from '../../book-sandbox'
-import { chapterDeletionPort, expect, test } from './test'
+import { prepareSandboxPort, expect, test } from './test'
 import { getOwnPageCount, getPageOffset, replaceContent } from './pagination-helpers'
 
 function toSingleChapter(sandbox: BookSandbox) {
@@ -10,7 +10,7 @@ function toSingleChapter(sandbox: BookSandbox) {
 }
 
 test.use({
-  editorServerOptions: { portBase: chapterDeletionPort(), prepareSandbox: toSingleChapter },
+  editorServerOptions: { portBase: prepareSandboxPort(), prepareSandbox: toSingleChapter },
 })
 
 test('a single-chapter book paginates with offset 0 and survives edits, reload, and a second chapter', async ({

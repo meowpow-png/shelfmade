@@ -1,7 +1,5 @@
-import { chapterDeletionPort, expect, test } from './test'
+import { expect, test } from './test'
 import { displayFrameText, getOwnPageCount, getPageOffset } from './pagination-helpers'
-
-test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
 
 test('reordering a chapter recomputes every offset to match the new order', async ({
   editorBaseURL,

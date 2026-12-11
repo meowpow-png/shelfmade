@@ -1,10 +1,8 @@
 import { unlinkSync } from 'node:fs'
 
 import { chapterPath } from '../../book-sandbox'
-import { chapterDeletionPort, expect, test } from './test'
+import { expect, test } from './test'
 import { displayFrameText, getPageOffset } from './pagination-helpers'
-
-test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
 
 test('deleting the open chapter falls back the preview to the new first chapter, not a blank/stale one', async ({
   chapter,
