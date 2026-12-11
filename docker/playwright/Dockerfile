@@ -6,7 +6,7 @@ WORKDIR /workspace
 # as the host user
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-RUN corepack enable npm
+RUN corepack enable npm && corepack prepare npm@12.2.3 --activate
 
 COPY package-lock.json ./
 COPY docker/playwright/get-playwright-version.sh ./
