@@ -64,6 +64,8 @@
     "example:build": "npm run build && node bin/shelfmade.mjs build --root examples/sample-book",
     "example:dev": "node bin/shelfmade.mjs dev --root examples/sample-book",
     "dev": "npm run example:install && npm run build && npm run example:dev",
+    "example:serve": "npm run build && node bin/shelfmade.mjs serve --root examples/sample-book",
+    "serve": "npm run example:install && npm run example:serve",
     "example:pdf": "npm run build && node bin/shelfmade.mjs pdf --root examples/sample-book",
     "bench:generate": "node scripts/generate-bench-book.mts",
     "icons:generate": "node scripts/generate-icon-components.mts",

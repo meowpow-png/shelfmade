@@ -15,3 +15,14 @@ export async function build(root: string) {
 
   return { books, outDir }
 }
+
+// A broken project still starts, so fixing the error rebuilds it
+export async function rebuildSafely(root: string) {
+  try {
+    await build(root)
+    return true
+  } catch (error) {
+    console.error(`shelfmade: ${error instanceof Error ? error.message : String(error)}`)
+    return false
+  }
+}

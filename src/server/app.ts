@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { watch as watchFiles } from 'chokidar'
 
 import { PAGED_POLYFILL, RUNTIME_DIR } from '@/engine/render'
+import { PACKAGE_ROOT } from '@/package-root'
 import { createBook, deleteBook, renameBook } from '@/server/editor/books'
 import {
   createChapter,
@@ -16,7 +17,27 @@ import { installLiveSocket } from '@/server/live-socket'
 import { serveBookAsset, serveFile } from '@/server/static'
 import { installChapterContentReload, installUnlinkSuppression } from '@/server/watch'
 
-type Middleware = (request: IncomingMessage, response: ServerResponse, next: () => void) => void
+export type Middleware = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+) => void
+
+// Chains middlewares, falling through to the caller's own next() if none match
+export const compose =
+  (middlewares: Middleware[]): Middleware =>
+  (request, response, next) => {
+    let index = 0
+    const run = () => {
+      const middleware = middlewares[index++]
+      if (!middleware) {
+        next()
+        return
+      }
+      middleware(request, response, run)
+    }
+    run()
+  }
 
 const onError = (next: (error?: unknown) => void) => (error: unknown) =>
   next(error instanceof Error ? error : new Error(String(error)))
@@ -75,7 +96,7 @@ export interface App {
   close: () => Promise<void>
 }
 
-// Owns everything Vite-free; the four page routes stay in vite-server.ts since they still need ssrLoadModule/transformIndexHtml
+// Owns everything shared by dev and serve; only the Chrome-specific page routes live elsewhere
 export function createApp(root: string, httpServer: HttpServer): App {
   const contentWatcher = watchFiles([], { ignoreInitial: true })
   installUnlinkSuppression(contentWatcher)
@@ -116,6 +137,32 @@ export function createApp(root: string, httpServer: HttpServer): App {
           : resolve(RUNTIME_DIR, assetPath)
 
       serveFile(path, response, next)
+    },
+
+    // Pre-built chrome assets shipped with the package; dev serves its entry from source instead
+    (request, response, next) => {
+      const match = request.method === 'GET' ? /^\/assets\/(.+)$/.exec(request.url ?? '') : null
+      const [, assetPath] = match ?? []
+
+      if (assetPath === undefined) {
+        next()
+        return
+      }
+
+      serveFile(resolve(PACKAGE_ROOT, 'dist/client/assets', assetPath), response, next)
+    },
+
+    // A book project's own component CSS, requested by absolute path; pagedjs's Polisher XHRs this as raw CSS
+    (request, response, next) => {
+      const match = request.method === 'GET' ? /^\/@fs\/(.+\.css)$/.exec(request.url ?? '') : null
+      const [, cssPath] = match ?? []
+
+      if (cssPath === undefined) {
+        next()
+        return
+      }
+
+      serveFile(`/${cssPath}`, response, next)
     },
 
     (request, response, next) => {
@@ -178,21 +225,8 @@ export function createApp(root: string, httpServer: HttpServer): App {
     ),
   ]
 
-  const handle: Middleware = (request, response, next) => {
-    let index = 0
-    const run = () => {
-      const middleware = middlewares[index++]
-      if (!middleware) {
-        next()
-        return
-      }
-      middleware(request, response, run)
-    }
-    run()
-  }
-
   return {
-    handle,
+    handle: compose(middlewares),
     close: () => contentWatcher.close(),
   }
 }

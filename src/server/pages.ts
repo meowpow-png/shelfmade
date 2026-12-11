@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import createDebug from 'debug'
-import { type ViteDevServer } from 'vite'
 
 import { type ChapterOverride, resolveBooksForServer } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
@@ -27,6 +26,14 @@ export const EDITOR_SAVE_DEBOUNCE_MS = 200
 // Floor ~50ms: lower risks pushPreview responses resolving out of order
 const EDITOR_PREVIEW_DEBOUNCE_MS = 50
 
+export type ChromeEntry = 'book-page' | 'index-page'
+
+// Lets pages.ts stay agnostic to whether chrome comes from Vite or a pre-built manifest
+export interface Chrome {
+  entryUrl(entry: ChromeEntry): string
+  transformHtml(url: string, html: string): Promise<string>
+}
+
 // Function-form replace avoids values like "$1" being read as patterns
 function fillTemplate(template: string, values: Record<string, string>) {
   return Object.entries(values).reduce(
@@ -50,12 +57,7 @@ function resolveStylesheets(slug: string, dir: string, componentCss: string[]): 
   return [...componentCss.map((path) => `/@fs${path}`), ...bookCss]
 }
 
-export async function serveBookPage(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  url: string,
-) {
+export async function serveBookPage(chrome: Chrome, root: string, slug: string, url: string) {
   const book = await findBook(root, slug)
 
   if (!book) return null
@@ -78,11 +80,10 @@ export async function serveBookPage(
     __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__: String(EDITOR_PREVIEW_DEBOUNCE_MS),
     __SHELFMADE_HMR_SUPPRESS_MS__: String(HMR_REMOUNT_SUPPRESS_WINDOW_MS),
     __SHELFMADE_DEBUG_JSON__: JSON.stringify(process.env.DEBUG ?? ''),
-    __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/book-page.tsx')}`,
+    __SHELFMADE_ENTRY_URL__: chrome.entryUrl('book-page'),
   })
 
-  // transformIndexHtml also injects Vite's HMR client, intercepted once remount logic lands
-  return server.transformIndexHtml(url, html)
+  return chrome.transformHtml(url, html)
 }
 
 // Body stays empty; the client fills it via repaginate()/servePreviewBody, never auto-pagination's output
@@ -160,7 +161,7 @@ export async function respondWithChapters(
   response.end(json ?? '[]')
 }
 
-export async function serveIndexPage(server: ViteDevServer, root: string, url: string) {
+export async function serveIndexPage(chrome: Chrome, root: string, url: string) {
   const books = (await resolveBooksForServer(root)).map(({ slug, title }) => ({
     slug,
     title,
@@ -171,8 +172,8 @@ export async function serveIndexPage(server: ViteDevServer, root: string, url: s
     __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books' }]),
     __SHELFMADE_BOOKS_ROOT__: renderIndexBody(books),
     __SHELFMADE_BOOKS_JSON__: JSON.stringify(books),
-    __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/index-page.tsx')}`,
+    __SHELFMADE_ENTRY_URL__: chrome.entryUrl('index-page'),
   })
 
-  return server.transformIndexHtml(url, html)
+  return chrome.transformHtml(url, html)
 }

@@ -1,7 +1,6 @@
 import { createReadStream, existsSync } from 'node:fs'
 import { type ServerResponse } from 'node:http'
 import { extname, resolve } from 'node:path'
-import { type Plugin } from 'vite'
 
 import { resolveBooksForServer } from '@/engine/books'
 
@@ -48,23 +47,4 @@ export async function serveBookAsset(
   }
 
   serveFile(resolve(book.dir, assetPath), response, next)
-}
-
-// pagedjs's Polisher XHRs this as raw CSS, but Vite's /@fs/ passthrough would otherwise transform it as a JS module
-export function shelfmadeBookStylesheets(): Plugin {
-  return {
-    name: 'shelfmade-book-stylesheets',
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const fsMatch =
-          request.method === 'GET' ? /^\/@fs\/(.+\.css)$/.exec(request.url ?? '') : null
-        if (!fsMatch) {
-          next()
-          return
-        }
-
-        serveFile(`/${fsMatch[1]}`, response, next)
-      })
-    },
-  }
 }

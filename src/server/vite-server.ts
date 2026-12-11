@@ -14,8 +14,13 @@ import { RUNTIME_DIR } from '@/engine/render'
 import { PACKAGE_ROOT } from '@/package-root'
 import { createApp } from '@/server/app'
 import { previewChapter } from '@/server/editor/chapters'
-import { serveBookPage, serveIndexPage, servePreviewBody } from '@/server/pages'
-import { shelfmadeBookStylesheets } from '@/server/static'
+import {
+  type Chrome,
+  type ChromeEntry,
+  serveBookPage,
+  serveIndexPage,
+  servePreviewBody,
+} from '@/server/pages'
 import { installBookStylesheetReload, installRuntimeAssetReload } from '@/server/watch'
 
 const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
@@ -104,7 +109,6 @@ export async function startViteServer(
       exclude: ['@'],
     },
     plugins: [
-      shelfmadeBookStylesheets(),
       react(),
       mdx({ remarkPlugins: [remarkFrontmatter, [remarkMdxFrontmatter, { name: 'frontmatter' }]] }),
     ],
@@ -115,6 +119,13 @@ export async function startViteServer(
 
   const app = createApp(root, httpServer)
 
+  // Entry served straight from source so editing a chrome component HMRs instead of rebuilding
+  const chrome: Chrome = {
+    entryUrl: (entry: ChromeEntry) => `/@fs${resolve(SRC_DIR, `client/${entry}.tsx`)}`,
+    // Also injects Vite's HMR client, intercepted once remount logic lands
+    transformHtml: (url, html) => server.transformIndexHtml(url, html),
+  }
+
   // These two still need Vite's transformIndexHtml
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {
@@ -122,7 +133,7 @@ export async function startViteServer(
       return
     }
 
-    serveIndexPage(server, root, request.url).then((html) => {
+    serveIndexPage(chrome, root, request.url).then((html) => {
       response.setHeader('Content-Type', 'text/html')
       response.end(html)
     }, onError(next))
@@ -142,7 +153,7 @@ export async function startViteServer(
       return
     }
 
-    serveBookPage(server, root, slug, request.url ?? `/${slug}.html`).then((html) => {
+    serveBookPage(chrome, root, slug, request.url ?? `/${slug}.html`).then((html) => {
       if (html === null) {
         response.statusCode = 404
         response.end('Not found')
@@ -163,7 +174,7 @@ export async function startViteServer(
       previewChapter(root, slug, chapterSlug, request, response),
   )
 
-  // The app server's routes run first; anything unclaimed falls through to Vite (chrome + the four routes above)
+  // The app server's routes run first; anything unclaimed falls through to Vite (chrome + the two routes above)
   httpServer.on('request', (request, response) =>
     app.handle(request, response, () => server.middlewares(request, response)),
   )
