@@ -40,7 +40,12 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
   // Pinned by slug, not position, so a reorder can't silently swap which chapter is shown
   useEffect(() => {
     const fallback = chapters[0]
-    if (fallback && !chapters.some((chapter) => chapter.slug === selectedSlug)) {
+    // Guards against a stale commit's effect firing after a newer external selection already landed
+    if (
+      fallback &&
+      selectedChapterStore.getSnapshot() === selectedSlug &&
+      !chapters.some((chapter) => chapter.slug === selectedSlug)
+    ) {
       selectedChapterStore.set(fallback.slug)
     }
     // selectedChapterStore is stable, not a render input
