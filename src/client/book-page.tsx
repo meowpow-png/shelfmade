@@ -283,7 +283,7 @@ function scheduleMount(container: HTMLElement) {
 // Fallback cache for when there's no import.meta.hot
 let computeFramePromise: Promise<HTMLIFrameElement> | undefined
 let displayFramePromise: Promise<HTMLIFrameElement> | undefined
-let stylesheets: unknown[] | undefined
+let stylesheetsPromise: Promise<unknown[]> | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
 
@@ -392,16 +392,41 @@ function propagateAllOffsets() {
   }
 }
 
-// Extracted once per session; a fresh previewer per pass still shares this same array
-function ensureStylesheets(computeDoc: Document, newPreviewer: Previewer): unknown[] {
+// Polisher.add() re-fetches any href it's given, so this fetches the text once for every previewer to share
+function ensureStylesheets(computeDoc: Document, newPreviewer: Previewer): Promise<unknown[]> {
   const hot = import.meta.hot
-  // A clone, not the live computeDoc - removeStyles() strips it in place
+  // Caches the promise, not its awaited value, so concurrent chapter passes can't race past an unset cache
   if (hot) {
-    hot.data.stylesheets ??= newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
-    return hot.data.stylesheets
+    hot.data.stylesheetsPromise ??= fetchStylesheets(computeDoc, newPreviewer)
+    return hot.data.stylesheetsPromise
   }
-  stylesheets ??= newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
-  return stylesheets
+  stylesheetsPromise ??= fetchStylesheets(computeDoc, newPreviewer)
+  return stylesheetsPromise
+}
+
+// removeStyles() returns link hrefs as strings and inline <style> tags already as {url: text}
+async function fetchStylesheets(computeDoc: Document, newPreviewer: Previewer): Promise<unknown[]> {
+  // computeDoc already has these <link> tags loaded, so their text can be read off its CSSOM instead of fetched
+  const loaded = new Map(
+    Array.from(computeDoc.styleSheets, (sheet) => [sheet.href, sheet] as const).filter(
+      ([href]) => href !== null,
+    ),
+  )
+  const entries = newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
+  return Promise.all(
+    entries.map(async (entry) => {
+      if (typeof entry !== 'string') return entry
+      const text =
+        readStylesheetText(loaded.get(entry)) ??
+        (await fetch(entry).then((response) => response.text()))
+      return { [entry]: text }
+    }),
+  )
+}
+
+function readStylesheetText(sheet: CSSStyleSheet | undefined): string | undefined {
+  if (!sheet) return undefined
+  return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
 }
 
 // Forces the next getComputeFrame() to re-navigate, so even @import-pulled CSS comes in fresh
@@ -412,11 +437,11 @@ async function resetComputeFrame(container: HTMLElement) {
 
   if (hot) {
     hot.data.computeFramePromise = undefined
-    hot.data.stylesheets = undefined
+    hot.data.stylesheetsPromise = undefined
     hot.data.previewer = undefined
   } else {
     computeFramePromise = undefined
-    stylesheets = undefined
+    stylesheetsPromise = undefined
     previewer = undefined
   }
   getPaginationCache().clear()
@@ -487,7 +512,7 @@ async function paginateChapterIntoCache(
 ) {
   disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
-  const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+  const activeStylesheets = await ensureStylesheets(computeDoc, newPreviewer)
 
   await waitForImages(chapterSection)
 
@@ -701,7 +726,7 @@ async function repaginate(
 
   disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
-  const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+  const activeStylesheets = await ensureStylesheets(computeDoc, newPreviewer)
 
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)
