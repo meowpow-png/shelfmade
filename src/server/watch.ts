@@ -13,12 +13,32 @@ const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 // Swallows our own watcher's unlink once deleteChapter has already front-run that path
 export const suppressedUnlinks = new WeakMap<FSWatcher, Set<string>>()
 
+// Swallows self-caused change events so a save can't echo back as a false external-edit conflict
+const suppressedChanges = new WeakMap<FSWatcher, Set<string>>()
+
+// Long enough for chokidar to have surfaced every change event from one synchronous write
+const SUPPRESSED_CHANGE_WINDOW_MS = 100
+
+export function suppressChange(watcher: FSWatcher, path: string) {
+  const suppressed = suppressedChanges.get(watcher)
+  if (!suppressed) return
+  suppressed.add(path)
+  setTimeout(() => suppressed.delete(path), SUPPRESSED_CHANGE_WINDOW_MS)
+}
+
 export function installUnlinkSuppression(watcher: FSWatcher) {
   const suppressed = new Set<string>()
   suppressedUnlinks.set(watcher, suppressed)
+  const suppressedChange = new Set<string>()
+  suppressedChanges.set(watcher, suppressedChange)
   const realEmit = watcher.emit.bind(watcher)
   watcher.emit = ((event: string, ...args: unknown[]) => {
-    if (event === 'unlink' && suppressed.delete(args[0] as string)) return true
+    // Consumed below, not here: installChapterContentReload listens on 'all', not the typed event
+    if (event === 'unlink' && suppressed.has(args[0] as string)) return true
+    if (event === 'change' && suppressedChange.has(args[0] as string)) return true
+    if (event === 'all' && args[0] === 'unlink' && suppressed.delete(args[1] as string)) return true
+    if (event === 'all' && args[0] === 'change' && suppressedChange.has(args[1] as string))
+      return true
     return realEmit(event, ...args)
   }) as typeof watcher.emit
 }

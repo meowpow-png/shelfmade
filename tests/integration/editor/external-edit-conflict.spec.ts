@@ -95,6 +95,31 @@ test('autosave is not paused while a banner is showing', async ({
     .toContain('Still typing through the conflict.')
 })
 
+test('editing a chapter, switching away, and switching back does not show the conflict banner', async ({
+  chapter,
+  openBook,
+  sandbox,
+  selectChapter,
+  typeInContent,
+}) => {
+  await openBook('field-notes')
+
+  const selectedChapter = chapter('Chapter One')
+  await typeInContent(selectedChapter, 'Edited through the editor. ')
+
+  const chapterFile = chapterPath(sandbox, 'field-notes', 'chapter-1.mdx')
+  await expect
+    .poll(() => readFileSync(chapterFile, 'utf-8'))
+    .toContain('Edited through the editor.')
+
+  await selectChapter('Chapter Two')
+  await selectChapter('Chapter One')
+
+  const revisitedChapter = chapter('Chapter One')
+  await expect(revisitedChapter.locator('.editor-conflict-banner')).toHaveCount(0)
+  await expect(revisitedChapter.locator('.cm-content')).toContainText('Edited through the editor.')
+})
+
 test('reselecting an externally edited hidden chapter surfaces the banner, not stale content', async ({
   chapter,
   openBook,

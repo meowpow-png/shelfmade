@@ -112,12 +112,22 @@ function getPreviewTimerCell(): { current: ReturnType<typeof setTimeout> | undef
 
 function saveChapterNow(bookSlug: string, chapterSlug: string, content: string) {
   const activeChapterCell = getActiveChapterCell()
+  const chaptersStore = getChaptersStore()
+  // Reserved before the fetch so a slower concurrent chapters refresh can't overwrite this with stale data
+  const sequence = chaptersStore.reserveSequence()
   return fetch(`/books/${bookSlug}/chapters/${chapterSlug}`, { method: 'PUT', body: content })
     .then(() => {
       // Guards against a save landing after the user has already switched chapters
       if (activeChapterCell.current?.slug === chapterSlug) {
         activeChapterCell.current.lastSynced = content
       }
+      // Only path updating this baseline now that the server no longer echoes self-saves back
+      chaptersStore.set(
+        chaptersStore
+          .getSnapshot()
+          .map((chapter) => (chapter.slug === chapterSlug ? { ...chapter, content } : chapter)),
+        sequence,
+      )
     })
     .catch((error: unknown) => console.error(`Failed to save chapter "${chapterSlug}":`, error))
 }

@@ -187,7 +187,7 @@ export function createApp(root: string, httpServer: HttpServer): App {
       'PUT',
       /^\/books\/([^/]+)\/chapters\/([^/]+)$/,
       ([slug, chapterSlug]: [string, string], request, response) =>
-        saveChapter(root, slug, chapterSlug, request, response),
+        saveChapter(contentWatcher, root, slug, chapterSlug, request, response),
     ),
 
     route(

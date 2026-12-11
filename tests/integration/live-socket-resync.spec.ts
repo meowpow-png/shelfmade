@@ -61,6 +61,36 @@ test('an external edit to a chapter file broadcasts a chapter-changed event for 
   }
 })
 
+test('saving a chapter through the editor save route does not broadcast a chapter-changed event', async ({
+  bookLiveSocketServer,
+  request,
+}) => {
+  const { baseURL, sandbox } = bookLiveSocketServer
+  const socket = await connectLiveSocket(baseURL)
+  const path = chapterPath(sandbox, 'field-notes', 'chapter-1.mdx')
+
+  try {
+    await warmUpChapterWatcher(socket, path)
+
+    let sawEvent = false
+    socket.on('message', () => {
+      sawEvent = true
+    })
+
+    await request.put(`${baseURL}/books/field-notes/chapters/chapter-1`, {
+      data: '---\ntitle: Chapter 1\n---\n\nEdited through the save route.\n',
+    })
+
+    await new Promise((resolveWait) =>
+      setTimeout(resolveWait, CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS * 3),
+    )
+
+    expect(sawEvent).toBe(false)
+  } finally {
+    socket.close()
+  }
+})
+
 test('a burst of edits to the same chapter only broadcasts once', async ({
   bookLiveSocketServer,
 }) => {

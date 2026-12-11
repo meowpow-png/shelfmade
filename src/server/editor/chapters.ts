@@ -12,7 +12,7 @@ import {
   writeExistingFile,
 } from '@/server/editor/shared'
 import { respondWithChapters, servePreviewBody } from '@/server/pages'
-import { suppressedUnlinks } from '@/server/watch'
+import { suppressChange, suppressedUnlinks } from '@/server/watch'
 
 async function requireChapter(
   root: string,
@@ -47,6 +47,7 @@ function renumberChapters(chapters: Awaited<ReturnType<typeof freshChapters>>) {
 }
 
 export async function saveChapter(
+  watcher: FSWatcher,
   root: string,
   slug: string,
   chapterSlug: string,
@@ -58,6 +59,8 @@ export async function saveChapter(
   const { chapter } = found
 
   const content = await readRequestBody(request)
+  // Suppresses the live-socket resync from treating this save as an external edit
+  suppressChange(watcher, chapter.path)
   // Plain writeFileSync would recreate a concurrently-deleted file instead of failing
   if (
     !writeExistingFile(() => {
