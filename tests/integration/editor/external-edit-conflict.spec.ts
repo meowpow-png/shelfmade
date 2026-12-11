@@ -95,7 +95,7 @@ test('autosave is not paused while a banner is showing', async ({
     .toContain('Still typing through the conflict.')
 })
 
-test('an external edit to a hidden chapter never banners, and is silently overwritten on autosave', async ({
+test('reselecting an externally edited hidden chapter surfaces the banner, not stale content', async ({
   chapter,
   openBook,
   page,
@@ -111,16 +111,21 @@ test('an external edit to a hidden chapter never banners, and is silently overwr
 
   const chapterFile = chapterPath(sandbox, 'good-dog-mom', '2-becoming-her-secure-base.mdx')
   const original = readFileSync(chapterFile, 'utf-8')
+  const chaptersRefetched = page.waitForResponse('**/good-dog-mom-chapters')
   writeFileSync(chapterFile, original.replace('secure base.', 'secure, unshakeable base.'))
 
-  // The hidden chapter isn't mounted, so there's nothing to raise a banner on
+  // The hidden chapter isn't mounted, so there's nothing to raise a banner on yet
   await expect(page.locator('.editor-conflict-banner')).toHaveCount(0)
 
-  // Switching back doesn't retroactively surface the conflict either
+  // Forces the switch itself, not an already-in-flight refetch, to be what surfaces the conflict
+  await chaptersRefetched
+
+  // Reselecting surfaces the conflict that arrived while it was hidden, rather than showing stale content silently
   await selectChapter('Becoming Her Secure Base')
-  await expect(page.locator('.editor-conflict-banner')).toHaveCount(0)
+  const selectedChapter = chapter('Becoming Her Secure Base')
+  await expect(selectedChapter.locator('.editor-conflict-banner')).toBeVisible()
 
-  await typeInContent(chapter('Becoming Her Secure Base'), 'Overwriting from the editor. ')
+  await typeInContent(selectedChapter, 'Overwriting from the editor. ')
 
   await expect
     .poll(() => readFileSync(chapterFile, 'utf-8'))

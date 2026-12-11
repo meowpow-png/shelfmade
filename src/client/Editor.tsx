@@ -225,13 +225,21 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
         pushPreview(bookSlug, previous.slug, previous.frontmatter + view.state.doc.toString())
     }
 
+    // A cached view from an earlier visit may predate a since-arrived external edit
+    const cachedView = getEditorViewCache().get(selectedChapter.slug)
+    const fresh = splitFrontmatter(selectedChapter.content)
+
     activeChapterRef.current = {
       slug: selectedChapter.slug,
-      frontmatter: splitFrontmatter(selectedChapter.content).frontmatter,
+      frontmatter: fresh.frontmatter,
       lastSynced: selectedChapter.content,
       bookSlug,
     }
-    conflictStore.set(undefined)
+    conflictStore.set(
+      cachedView && cachedView.state.doc.toString() !== fresh.body
+        ? selectedChapter.content
+        : undefined,
+    )
     // activeChapterRef/saveTimerRef/conflictStore/saveChapterNow are stable, not render inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedChapter])
