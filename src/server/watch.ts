@@ -4,6 +4,7 @@ import { type ViteDevServer } from 'vite'
 import { linkedStylesheets } from '@/engine/assets'
 import { resolveBooksViaVite } from '@/engine/books'
 import { PACKAGE_ROOT } from '@/package-root'
+import { broadcastLiveEvent } from '@/server/live-socket'
 
 const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 
@@ -102,5 +103,33 @@ export async function installBookStylesheetReload(server: ViteDevServer, root: s
     }
 
     slugsByComponentCssPath.get(resolved)?.forEach(notify)
+  })
+}
+
+// Collapses a burst of fs events from one save into one notification per book
+const CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS = 100
+
+// Lets a pre-built bundle without Vite's HMR client resync external edits the same way dev does
+export function installChapterContentReload(server: ViteDevServer, root: string) {
+  const booksDir = resolve(root, 'books')
+  server.watcher.add(booksDir)
+
+  const pending = new Map<string, NodeJS.Timeout>()
+
+  server.watcher.on('all', (_event, path) => {
+    const resolved = resolve(path)
+    if (!resolved.startsWith(booksDir) || extname(resolved) !== '.mdx') return
+
+    const slug = resolved.slice(booksDir.length + 1).split(/[/\\]/)[0]
+    if (!slug) return
+
+    clearTimeout(pending.get(slug))
+    pending.set(
+      slug,
+      setTimeout(() => {
+        pending.delete(slug)
+        broadcastLiveEvent(server, 'shelfmade:chapter-changed', { slug })
+      }, CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS),
+    )
   })
 }

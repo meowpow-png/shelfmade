@@ -25,9 +25,11 @@ import {
   servePreviewBody,
   servePreviewFrame,
 } from '@/server/pages'
+import { installLiveSocket } from '@/server/live-socket'
 import { serveBookAsset, serveFile, shelfmadeBookStylesheets } from '@/server/static'
 import {
   installBookStylesheetReload,
+  installChapterContentReload,
   installRuntimeAssetReload,
   installUnlinkSuppression,
 } from '@/server/watch'
@@ -118,7 +120,9 @@ export async function startViteServer(
   })
 
   installUnlinkSuppression(server)
+  installLiveSocket(server)
   installRuntimeAssetReload(server, runtimeDir)
+  installChapterContentReload(server, root)
   await installBookStylesheetReload(server, root)
 
   // Page routes

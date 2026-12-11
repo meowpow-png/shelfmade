@@ -9,12 +9,15 @@ Opening the editor is itself one request: the server reads the book's chapters o
 There are two ways they talk:
 
 - Regular requests, a standard HTTP request/response pair, for saving a chapter and asking for a fresh preview
-- A live connection that stays open the whole time, which the server uses to push updates to the browser without being asked
+- Live connections that stay open the whole time, which the server uses to push updates to the browser without being asked
+
+Two separate live connections exist: Vite's own HMR WebSocket for stylesheet updates, and a dedicated WebSocket for chapter-content changes made outside the editor. The latter is kept separate because it must also work without Vite's dev server; stylesheet updates don't need that.
 
 ```mermaid
 flowchart LR
     Client["Client (browser)"] -->|save / ask for preview| Server[Dev server]
-    Server -->|pushes updates| Client
+    Server -->|"pushes stylesheet updates (Vite HMR socket)"| Client
+    Server -->|"pushes chapter-change notifications (dedicated socket)"| Client
 ```
 
 ## Saving and previewing
@@ -82,7 +85,7 @@ flowchart LR
 
 Each of these operations is a request that mutates server-side state, and the server replies with the book's whole up-to-date chapter list rather than just confirming the one change. Another change (e.g., a reorder or delete issued from a second tab) could land in between the request and the response, so a reply that only confirmed "your one change worked" could leave the browser holding a chapter list that's already wrong. Replying with the full, freshly-read list sidesteps that: the browser performs a full replace rather than a partial reconciliation.
 
-If a chapter is edited some other way, e.g., directly on disk, there's no request for the server to reply to. Instead the server notices the change itself and pushes a notification over the live connection, which the browser responds to by fetching that same up-to-date list, resynchronizing without disrupting in-progress edits.
+If a chapter is edited some other way (e.g., directly on disk), there's no request for the server to reply to. Instead the server notices the change itself and pushes a notification over its own dedicated live connection (separate from the one Vite's HMR uses for stylesheet updates), which the browser responds to by fetching that same up-to-date list, resynchronizing without disrupting in-progress edits.
 
 ```mermaid
 sequenceDiagram

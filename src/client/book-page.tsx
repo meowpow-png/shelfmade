@@ -5,9 +5,8 @@ import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
 import { Editor, type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/Editor'
+import { getLiveSocket } from '@/client/live-socket'
 import { getPreviewBridge } from '@/client/preview-bridge'
-// Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
-import '@/client/resolve-book'
 // Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
 import '@/client/runtime-css-reload'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
@@ -145,6 +144,20 @@ if (bookCssChangedHot) {
           (window.__SHELFMADE_CSS_RELOADS_HANDLED__ ?? 0) + 1
       })
       .catch((error: unknown) => console.error('Failed to reload book stylesheets:', error))
+  })
+}
+
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const chapterChangedHot = import.meta.hot
+if (!chapterChangedHot?.data.chapterChangedWired) {
+  if (chapterChangedHot) chapterChangedHot.data.chapterChangedWired = true
+  // Replaces relying on Vite's own HMR for an on-disk chapter edit made outside the editor
+  getLiveSocket().on('shelfmade:chapter-changed', (payload) => {
+    const { slug } = payload as { slug: string }
+    if (slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
+    scheduleMount(container)
+    // Refetches chapters so the editor pane and its conflict banner pick up the on-disk edit too
+    if (editorContainer) mountEditor(editorContainer, chapterNavContainer, activityBarContainer)
   })
 }
 
