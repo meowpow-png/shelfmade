@@ -15,6 +15,8 @@ export default defineConfig({
     outDir: 'dist/client',
     emptyOutDir: true,
     manifest: true,
+    // the largest chunk here is dynamically imported, so its size doesn't affect initial page weight
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       input: {
         'book-page': resolve(SRC_DIR, 'client/book-page.tsx'),
