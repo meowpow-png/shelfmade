@@ -1,24 +1,26 @@
 import { basename, extname, resolve } from 'node:path'
+import { type Server as HttpServer } from 'node:http'
+import { type FSWatcher } from 'chokidar'
 import { type ViteDevServer } from 'vite'
 
 import { linkedStylesheets } from '@/engine/assets'
-import { resolveBooksViaVite } from '@/engine/books'
+import { resolveBooksForServer } from '@/engine/books'
 import { PACKAGE_ROOT } from '@/package-root'
 import { broadcastLiveEvent } from '@/server/live-socket'
 
 const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
 
-// Swallows chokidar's own unlink once deleteChapter has already front-run that path
-export const suppressedUnlinks = new WeakMap<ViteDevServer, Set<string>>()
+// Swallows our own watcher's unlink once deleteChapter has already front-run that path
+export const suppressedUnlinks = new WeakMap<FSWatcher, Set<string>>()
 
-export function installUnlinkSuppression(server: ViteDevServer) {
+export function installUnlinkSuppression(watcher: FSWatcher) {
   const suppressed = new Set<string>()
-  suppressedUnlinks.set(server, suppressed)
-  const realEmit = server.watcher.emit.bind(server.watcher)
-  server.watcher.emit = ((event: string, ...args: unknown[]) => {
+  suppressedUnlinks.set(watcher, suppressed)
+  const realEmit = watcher.emit.bind(watcher)
+  watcher.emit = ((event: string, ...args: unknown[]) => {
     if (event === 'unlink' && suppressed.delete(args[0] as string)) return true
     return realEmit(event, ...args)
-  }) as typeof server.watcher.emit
+  }) as typeof watcher.emit
 }
 
 // Collapses a burst of fs events from one save (e.g. an editor's atomic write) into one reload
@@ -72,7 +74,7 @@ export async function installBookStylesheetReload(server: ViteDevServer, root: s
 
   // A componentCss path can be shared (e.g. root-level css), so it may notify more than one slug
   const slugsByComponentCssPath = new Map<string, Set<string>>()
-  for (const book of await resolveBooksViaVite(server, root)) {
+  for (const book of await resolveBooksForServer(root)) {
     for (const cssPath of book.componentCss) {
       const resolved = resolve(cssPath)
       server.watcher.add(resolved)
@@ -107,16 +109,20 @@ export async function installBookStylesheetReload(server: ViteDevServer, root: s
 }
 
 // Collapses a burst of fs events from one save into one notification per book
-const CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS = 100
+export const CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS = 100
 
 // Lets a pre-built bundle without Vite's HMR client resync external edits the same way dev does
-export function installChapterContentReload(server: ViteDevServer, root: string) {
+export function installChapterContentReload(
+  watcher: FSWatcher,
+  root: string,
+  httpServer: HttpServer,
+) {
   const booksDir = resolve(root, 'books')
-  server.watcher.add(booksDir)
+  watcher.add(booksDir)
 
   const pending = new Map<string, NodeJS.Timeout>()
 
-  server.watcher.on('all', (_event, path) => {
+  watcher.on('all', (_event, path) => {
     const resolved = resolve(path)
     if (!resolved.startsWith(booksDir) || extname(resolved) !== '.mdx') return
 
@@ -128,7 +134,7 @@ export function installChapterContentReload(server: ViteDevServer, root: string)
       slug,
       setTimeout(() => {
         pending.delete(slug)
-        broadcastLiveEvent(server, 'shelfmade:chapter-changed', { slug })
+        broadcastLiveEvent(httpServer, 'shelfmade:chapter-changed', { slug })
       }, CHAPTER_CONTENT_RELOAD_DEBOUNCE_MS),
     )
   })

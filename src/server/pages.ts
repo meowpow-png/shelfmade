@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import createDebug from 'debug'
 import { type ViteDevServer } from 'vite'
 
-import { type ChapterOverride, resolveBooksViaVite } from '@/engine/books'
+import { type ChapterOverride, resolveBooksForServer } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
 import { PACKAGE_ROOT } from '@/package-root'
 
@@ -32,13 +32,8 @@ function fillTemplate(template: string, values: Record<string, string>) {
   )
 }
 
-async function findBook(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  chapterOverride?: ChapterOverride,
-) {
-  const books = await resolveBooksViaVite(server, root, chapterOverride)
+async function findBook(root: string, slug: string, chapterOverride?: ChapterOverride) {
+  const books = await resolveBooksForServer(root, chapterOverride)
   return books.find((candidate) => candidate.slug === slug) ?? null
 }
 
@@ -58,7 +53,7 @@ export async function serveBookPage(
   slug: string,
   url: string,
 ) {
-  const book = await findBook(server, root, slug)
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -89,8 +84,8 @@ export async function serveBookPage(
 }
 
 // Body stays empty; the client fills it via repaginate()/servePreviewBody, never auto-pagination's output
-export async function servePreviewFrame(server: ViteDevServer, root: string, slug: string) {
-  const book = await findBook(server, root, slug)
+export async function servePreviewFrame(root: string, slug: string) {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -112,7 +107,7 @@ export async function servePreviewBody(
 ) {
   // Times chapter read + MDX compile/cache cost alone
   const resolveStart = performance.now()
-  const book = await findBook(server, root, slug, chapterOverride)
+  const book = await findBook(root, slug, chapterOverride)
   debug('resolve-books %dms', performance.now() - resolveStart)
 
   if (!book) return null
@@ -124,8 +119,8 @@ export async function servePreviewBody(
 }
 
 // Scriptless shell for pages already paginated elsewhere; gets the dev-only zoom since the user sees it directly
-export async function serveDisplayFrame(server: ViteDevServer, root: string, slug: string) {
-  const book = await findBook(server, root, slug)
+export async function serveDisplayFrame(root: string, slug: string) {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -146,12 +141,8 @@ export async function serveDisplayFrame(server: ViteDevServer, root: string, slu
 }
 
 // Same shape as __SHELFMADE_CHAPTERS_JSON__ in serveBookPage, re-read fresh from disk
-export async function serveChapters(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-): Promise<string | null> {
-  const book = await findBook(server, root, slug)
+export async function serveChapters(root: string, slug: string): Promise<string | null> {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -160,20 +151,19 @@ export async function serveChapters(
 
 // Re-reads from disk so the response reflects any order/title rewrites the mutation just made
 export async function respondWithChapters(
-  server: ViteDevServer,
   root: string,
   slug: string,
   response: ServerResponse,
   statusCode: number,
 ) {
-  const json = await serveChapters(server, root, slug)
+  const json = await serveChapters(root, slug)
   response.statusCode = statusCode
   response.setHeader('Content-Type', 'application/json')
   response.end(json ?? '[]')
 }
 
 export async function serveIndexPage(server: ViteDevServer, root: string, url: string) {
-  const books = (await resolveBooksViaVite(server, root)).map(({ slug, title }) => ({
+  const books = (await resolveBooksForServer(root)).map(({ slug, title }) => ({
     slug,
     title,
   }))

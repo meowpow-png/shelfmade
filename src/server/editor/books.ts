@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { join, resolve } from 'node:path'
-import { type ViteDevServer } from 'vite'
 
 import { readBookData, writeBookData } from '@/engine/books'
 import { readValidTitle, requireBook } from '@/server/editor/shared'
@@ -24,13 +23,12 @@ export async function createBook(root: string, request: IncomingMessage, respons
 }
 
 export async function renameBook(
-  server: ViteDevServer,
   root: string,
   slug: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const book = await requireBook(server, root, slug, response)
+  const book = await requireBook(root, slug, response)
   if (!book) return
 
   const title = await readValidTitle(request, response)
@@ -43,13 +41,8 @@ export async function renameBook(
   response.end(JSON.stringify({ slug, title }))
 }
 
-export async function deleteBook(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  response: ServerResponse,
-) {
-  const book = await requireBook(server, root, slug, response)
+export async function deleteBook(root: string, slug: string, response: ServerResponse) {
+  const book = await requireBook(root, slug, response)
   if (!book) return
 
   rmSync(book.dir, { recursive: true, force: true })

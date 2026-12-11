@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type Loader, type Plugin } from 'esbuild'
@@ -6,7 +6,7 @@ import { build, type Loader, type Plugin } from 'esbuild'
 import { type BookConfig, type ShelfmadeConfig } from '@/config/types'
 
 export const CONFIG_FILE = 'shelfmade.config.ts'
-export const BOOK_CONFIG_FILE = 'book.config.ts'
+const BOOK_CONFIG_FILE = 'book.config.ts'
 
 // Imports of these always resolve to Shelfmade's own copies, so a book project
 // renders with exactly one React no matter how Shelfmade is installed
@@ -37,6 +37,30 @@ export interface LoadedBookConfig {
   css: string[]
 }
 
+interface CacheEntry<T> {
+  result: T
+  // Snapshotted when the entry was built
+  mtimes: Map<string, number>
+}
+
+// Also counts a vanished dependency file as changed
+function depsChanged(mtimes: Map<string, number>): boolean {
+  for (const [path, mtime] of mtimes) {
+    try {
+      if (statSync(path).mtimeMs !== mtime) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+function snapshotMtimes(paths: string[]): Map<string, number> {
+  return new Map(paths.map((path) => [path, statSync(path).mtimeMs]))
+}
+
+const configCache = new Map<string, CacheEntry<LoadedConfig>>()
+
 export async function loadConfig(root: string): Promise<LoadedConfig> {
   const configPath = resolve(root, CONFIG_FILE)
 
@@ -44,18 +68,22 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
     throw new Error(`No ${CONFIG_FILE} found in ${root}`)
   }
 
+  const cached = configCache.get(configPath)
+  if (cached && !depsChanged(cached.mtimes)) return cached.result
+
   const result = await bundleModule(root, configPath)
   const config = importBundle(root, result.text)
   if (typeof config !== 'object' || config === null) {
     throw new Error(`${CONFIG_FILE} must export default defineConfig({ … })`)
   }
 
-  return {
-    config: config as ShelfmadeConfig,
-    dependencies: Object.keys(result.inputs).map((input) => resolve(root, input)),
-    css: result.css,
-  }
+  const dependencies = result.inputs.map((input) => resolve(root, input))
+  const loaded: LoadedConfig = { config: config as ShelfmadeConfig, dependencies, css: result.css }
+  configCache.set(configPath, { result: loaded, mtimes: snapshotMtimes(dependencies) })
+  return loaded
 }
+
+const bookConfigCache = new Map<string, CacheEntry<LoadedBookConfig>>()
 
 // A missing book.config.ts is fine; a missing root config is not
 export async function loadBookConfig(
@@ -68,13 +96,19 @@ export async function loadBookConfig(
     return undefined
   }
 
+  const cached = bookConfigCache.get(configPath)
+  if (cached && !depsChanged(cached.mtimes)) return cached.result
+
   const result = await bundleModule(root, configPath)
   const config = importBundle(root, result.text)
   if (typeof config !== 'object' || config === null) {
     throw new Error(`${BOOK_CONFIG_FILE} must export default defineBookConfig({ … })`)
   }
 
-  return { config: config as BookConfig, css: result.css }
+  const dependencies = result.inputs.map((input) => resolve(root, input))
+  const loaded: LoadedBookConfig = { config: config as BookConfig, css: result.css }
+  bookConfigCache.set(configPath, { result: loaded, mtimes: snapshotMtimes(dependencies) })
+  return loaded
 }
 
 async function bundleModule(
@@ -110,7 +144,12 @@ async function bundleModule(
     throw new Error(`Bundling ${entryPath} produced no output`)
   }
 
-  return { text: output.text, inputs: Object.keys(result.metafile.inputs), css }
+  // shelfmade-css:<path> keys aren't real file paths; drop them, css above already tracks them
+  const inputs = Object.keys(result.metafile.inputs).filter(
+    (input) => !input.startsWith('shelfmade-css:'),
+  )
+
+  return { text: output.text, inputs, css }
 }
 
 // The bundle is written inside the project's node_modules so the imports left

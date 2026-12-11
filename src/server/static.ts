@@ -1,9 +1,9 @@
 import { createReadStream, existsSync } from 'node:fs'
 import { type ServerResponse } from 'node:http'
 import { extname, resolve } from 'node:path'
-import { type Plugin, type ViteDevServer } from 'vite'
+import { type Plugin } from 'vite'
 
-import { resolveBooksViaVite } from '@/engine/books'
+import { resolveBooksForServer } from '@/engine/books'
 
 // Served as-is, bypassing Vite's transform pipeline
 const MIME_TYPES: Record<string, string> = {
@@ -33,14 +33,13 @@ export function serveFile(path: string, response: ServerResponse, next: () => vo
 }
 
 export async function serveBookAsset(
-  server: ViteDevServer,
   root: string,
   slug: string,
   assetPath: string,
   response: ServerResponse,
   next: () => void,
 ) {
-  const books = await resolveBooksViaVite(server, root)
+  const books = await resolveBooksForServer(root)
   const book = books.find((candidate) => candidate.slug === slug)
 
   if (!book) {
@@ -51,34 +50,20 @@ export async function serveBookAsset(
   serveFile(resolve(book.dir, assetPath), response, next)
 }
 
-// pagedjs's Polisher fetches book CSS via plain XHR, which Vite would otherwise serve as a JS module
-export function shelfmadeBookStylesheets(root: string): Plugin {
+// pagedjs's Polisher XHRs this as raw CSS, but Vite's /@fs/ passthrough would otherwise transform it as a JS module
+export function shelfmadeBookStylesheets(): Plugin {
   return {
     name: 'shelfmade-book-stylesheets',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (request.method !== 'GET') {
+        const fsMatch =
+          request.method === 'GET' ? /^\/@fs\/(.+\.css)$/.exec(request.url ?? '') : null
+        if (!fsMatch) {
           next()
           return
         }
 
-        const bookMatch = /^\/books\/([^/]+)\/(.+\.css)$/.exec(request.url ?? '')
-        if (bookMatch) {
-          const [, slug, assetPath] = bookMatch
-          serveBookAsset(server, root, slug!, assetPath!, response, next).catch((error: unknown) =>
-            next(error instanceof Error ? error : new Error(String(error))),
-          )
-          return
-        }
-
-        // Same JS-wrapping problem, for component CSS served via Vite's own /@fs/ passthrough
-        const fsMatch = /^\/@fs\/(.+\.css)$/.exec(request.url ?? '')
-        if (fsMatch) {
-          serveFile(`/${fsMatch[1]}`, response, next)
-          return
-        }
-
-        next()
+        serveFile(`/${fsMatch[1]}`, response, next)
       })
     },
   }

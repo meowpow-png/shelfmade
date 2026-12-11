@@ -1,15 +1,15 @@
-import { type IncomingMessage } from 'node:http'
-import { type ViteDevServer } from 'vite'
+import { type IncomingMessage, type Server as HttpServer } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
 
 // Dedicated channel so events also reach a pre-built bundle, which has no Vite HMR client
 const LIVE_SOCKET_PATH = '/shelfmade-live'
 
-const clientsByServer = new WeakMap<ViteDevServer, Set<WebSocket>>()
+const clientsByServer = new WeakMap<HttpServer, Set<WebSocket>>()
 
-export function installLiveSocket(server: ViteDevServer) {
+// Takes the app server directly; a ViteDevServer's own httpServer is null in middleware mode
+export function installLiveSocket(httpServer: HttpServer) {
   const clients = new Set<WebSocket>()
-  clientsByServer.set(server, clients)
+  clientsByServer.set(httpServer, clients)
 
   const wss = new WebSocketServer({ noServer: true })
   wss.on('connection', (socket) => {
@@ -17,15 +17,15 @@ export function installLiveSocket(server: ViteDevServer) {
     socket.on('close', () => clients.delete(socket))
   })
 
-  server.httpServer?.on('upgrade', (request: IncomingMessage, socket, head) => {
+  httpServer.on('upgrade', (request: IncomingMessage, socket, head) => {
     if (request.url !== LIVE_SOCKET_PATH) return
     wss.handleUpgrade(request, socket, head, (client) => wss.emit('connection', client))
   })
 }
 
-export function broadcastLiveEvent(server: ViteDevServer, event: string, data: unknown) {
+export function broadcastLiveEvent(httpServer: HttpServer, event: string, data: unknown) {
   const payload = JSON.stringify({ event, data })
-  for (const client of clientsByServer.get(server) ?? []) {
+  for (const client of clientsByServer.get(httpServer) ?? []) {
     if (client.readyState === client.OPEN) client.send(payload)
   }
 }

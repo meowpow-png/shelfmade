@@ -1,7 +1,6 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http'
-import { type ViteDevServer } from 'vite'
 
-import { resolveBooksViaVite } from '@/engine/books'
+import { resolveBooksForServer } from '@/engine/books'
 
 const MAX_TITLE_LENGTH = 200
 
@@ -10,13 +9,8 @@ export function notFound(response: ServerResponse) {
   response.end('Not found')
 }
 
-export async function requireBook(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  response: ServerResponse,
-) {
-  const books = await resolveBooksViaVite(server, root)
+export async function requireBook(root: string, slug: string, response: ServerResponse) {
+  const books = await resolveBooksForServer(root)
   const book = books.find((candidate) => candidate.slug === slug)
 
   if (!book) {

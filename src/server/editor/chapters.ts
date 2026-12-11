@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, join } from 'node:path'
+import { type FSWatcher } from 'chokidar'
 import { type ViteDevServer } from 'vite'
 
-import { resolveBooksViaVite, withOrder, withOrderLock, withTitle } from '@/engine/books'
+import { resolveBooksForServer, withOrder, withOrderLock, withTitle } from '@/engine/books'
 import {
   notFound,
   readRequestBody,
@@ -15,13 +16,12 @@ import { respondWithChapters, servePreviewBody } from '@/server/pages'
 import { suppressedUnlinks } from '@/server/watch'
 
 async function requireChapter(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterSlug: string,
   response: ServerResponse,
 ) {
-  const books = await resolveBooksViaVite(server, root)
+  const books = await resolveBooksForServer(root)
   const book = books.find((candidate) => candidate.slug === slug)
   const chapter = book?.chapters.find((candidate) => candidate.slug === chapterSlug)
 
@@ -34,8 +34,8 @@ async function requireChapter(
 }
 
 // Re-read inside the lock; a concurrent reorder/delete may have changed order since the snapshot above
-async function freshChapters(server: ViteDevServer, root: string, slug: string) {
-  const books = await resolveBooksViaVite(server, root)
+async function freshChapters(root: string, slug: string) {
+  const books = await resolveBooksForServer(root)
   return books.find((candidate) => candidate.slug === slug)?.chapters ?? []
 }
 
@@ -48,14 +48,13 @@ function renumberChapters(chapters: Awaited<ReturnType<typeof freshChapters>>) {
 }
 
 export async function saveChapter(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterSlug: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const found = await requireChapter(server, root, slug, chapterSlug, response)
+  const found = await requireChapter(root, slug, chapterSlug, response)
   if (!found) return
   const { chapter } = found
 
@@ -83,7 +82,11 @@ export async function previewChapter(
   response: ServerResponse,
 ) {
   const content = await readRequestBody(request)
-  const html = await servePreviewBody(server, root, slug, { bookSlug: slug, chapterSlug, content })
+  const html = await servePreviewBody(server, root, slug, {
+    bookSlug: slug,
+    chapterSlug,
+    content,
+  })
 
   if (html === null) {
     notFound(response)
@@ -96,13 +99,13 @@ export async function previewChapter(
 }
 
 export async function deleteChapter(
-  server: ViteDevServer,
+  watcher: FSWatcher,
   root: string,
   slug: string,
   chapterSlug: string,
   response: ServerResponse,
 ) {
-  const found = await requireChapter(server, root, slug, chapterSlug, response)
+  const found = await requireChapter(root, slug, chapterSlug, response)
   if (!found) return
   const { chapter } = found
 
@@ -111,13 +114,13 @@ export async function deleteChapter(
     // A concurrent delete of the same chapter may have already won the lock
     if (!writeExistingFile(() => unlinkSync(chapter.path))) return false
 
-    // Front-run chokidar's async pickup so HMR invalidation can't race a later navigation
-    server.watcher.emit('unlink', chapter.path)
+    // Front-run chokidar's async pickup so the live-socket resync can't race a later navigation
+    watcher.emit('unlink', chapter.path)
     // Chokidar still detects the same unlink moments later; suppress that redundant repeat
-    suppressedUnlinks.get(server)?.add(chapter.path)
+    suppressedUnlinks.get(watcher)?.add(chapter.path)
 
     // This route only ever runs via the dev server, which always backfills order
-    const remaining = (await freshChapters(server, root, slug))
+    const remaining = (await freshChapters(root, slug))
       .filter((candidate) => candidate.slug !== chapterSlug)
       .sort((a, b) => a.order! - b.order!)
 
@@ -130,18 +133,17 @@ export async function deleteChapter(
     return
   }
 
-  await respondWithChapters(server, root, slug, response, 200)
+  await respondWithChapters(root, slug, response, 200)
 }
 
 export async function reorderChapter(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterSlug: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const found = await requireChapter(server, root, slug, chapterSlug, response)
+  const found = await requireChapter(root, slug, chapterSlug, response)
   if (!found) return
   const { book, chapter } = found
 
@@ -155,9 +157,7 @@ export async function reorderChapter(
   const contentDir = dirname(chapter.path)
   await withOrderLock(contentDir, async () => {
     // This route only ever runs via the dev server, which always backfills order
-    const ordered = [...(await freshChapters(server, root, slug))].sort(
-      (a, b) => a.order! - b.order!,
-    )
+    const ordered = [...(await freshChapters(root, slug))].sort((a, b) => a.order! - b.order!)
     const fromIndex = ordered.findIndex((candidate) => candidate.slug === chapterSlug)
     // chapterSlug may no longer be present if a concurrent delete removed it; nothing to reorder then
     if (fromIndex === -1) return
@@ -167,18 +167,17 @@ export async function reorderChapter(
     renumberChapters(ordered)
   })
 
-  await respondWithChapters(server, root, slug, response, 200)
+  await respondWithChapters(root, slug, response, 200)
 }
 
 export async function renameChapter(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterSlug: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const found = await requireChapter(server, root, slug, chapterSlug, response)
+  const found = await requireChapter(root, slug, chapterSlug, response)
   if (!found) return
   const { chapter } = found
 
@@ -192,18 +191,13 @@ export async function renameChapter(
     notFound(response)
     return
   }
-  await respondWithChapters(server, root, slug, response, 200)
+  await respondWithChapters(root, slug, response, 200)
 }
 
 const DEFAULT_CHAPTER_TITLE = 'Untitled chapter'
 
-export async function createChapter(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  response: ServerResponse,
-) {
-  const book = await requireBook(server, root, slug, response)
+export async function createChapter(root: string, slug: string, response: ServerResponse) {
+  const book = await requireBook(root, slug, response)
   if (!book) return
 
   const contentDir = join(book.dir, 'content')
@@ -215,7 +209,7 @@ export async function createChapter(
     writeFileSync(join(contentDir, `${chapterSlug}.mdx`), source)
   })
 
-  await respondWithChapters(server, root, slug, response, 201)
+  await respondWithChapters(root, slug, response, 201)
 }
 
 // Remembers indices used per content dir so a deleted chapter's path is never reused mid-process

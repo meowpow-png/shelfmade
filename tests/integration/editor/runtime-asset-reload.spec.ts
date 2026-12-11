@@ -1,9 +1,12 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { type ViteDevServer } from 'vite'
 
 import { RUNTIME_ASSET_RELOAD_DEBOUNCE_MS } from '@/server/watch'
 import { expect, runtimeOverridePort, test } from './test'
+
+// Read straight from source so a regression resolving against the override still fails this
+const REAL_TOKENS_CSS = resolve(__dirname, '../../../src/runtime/tokens.css')
 
 function runtimeProbeDir(sandbox: { root: string }): string {
   const dir = join(sandbox.root, '__runtime_probe__')
@@ -35,6 +38,17 @@ test('opens the book with an isolated runtime directory', async ({ openBook, pag
   await openBook('field-notes')
 
   await expect(page.locator('#book-root')).toBeVisible()
+})
+
+// The override only isolates what the watcher watches; actual asset requests must still serve the real file
+test('static runtime assets still serve from the real directory, not the watcher-only override', async ({
+  editorBaseURL,
+  request,
+}) => {
+  const response = await request.get(`${editorBaseURL}/shelfmade/tokens.css`)
+
+  expect(response.status()).toBe(200)
+  expect(await response.text()).toBe(readFileSync(REAL_TOKENS_CSS, 'utf-8'))
 })
 
 test('a runtime asset change reloads the page', async ({ openBook, page, sandbox }) => {

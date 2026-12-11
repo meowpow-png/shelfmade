@@ -10,8 +10,6 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { type ViteDevServer } from 'vite'
-
 import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
 import { type Book, mergeComponentCss } from '@/engine/render'
@@ -20,8 +18,7 @@ import {
   type Components,
   type LayoutProps,
   loadBookConfig as loadBookConfigEsbuild,
-  loadBookConfigViaVite,
-  loadConfigViaVite,
+  loadConfig,
   type LoadedBookConfig,
   type PageFormat,
   type ShelfmadeConfig,
@@ -54,18 +51,15 @@ export function writeBookData(dir: string, data: BookData): void {
   writeFileSync(join(dir, BOOK_DATA_FILE), `${JSON.stringify(data, null, 2)}\n`)
 }
 
-// Mirrors resolveBooks, but loads the config through Vite's SSR module graph
-// so component imports participate in Vite's live resolution and invalidation.
-export async function resolveBooksViaVite(
-  server: ViteDevServer,
+// Mirrors resolveBooks, but backfills order/book-data like the dev-server editor needs
+export async function resolveBooksForServer(
   root: string,
   chapterOverride?: ChapterOverride,
 ): Promise<Book[]> {
-  const { config, css } = await loadConfigViaVite(server, root)
+  const { config, css } = await loadConfig(root)
   return resolveBooks(config, root, {
     backfillOrder: true,
     backfillBookData: true,
-    loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
     rootCss: css,
     chapterOverride,
   })
