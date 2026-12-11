@@ -1,10 +1,11 @@
 import createDebug from 'debug'
+import { lazy, Suspense } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/Editor'
+import { type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/editor-session'
 import { getLiveSocket } from '@/client/live-socket'
 import { getPreviewBridge } from '@/client/preview-bridge'
 // Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
@@ -12,6 +13,9 @@ import '@/client/runtime-css-reload'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 
 const debug = createDebug('shelfmade:preview-perf')
+
+// Dynamic import keeps CodeMirror out of book-page's eager chunk
+const Editor = lazy(() => import('@/client/Editor').then((module) => ({ default: module.Editor })))
 
 interface Previewer {
   chunker: { removePages(): void; pages: { removeListeners(): void }[] }
@@ -230,11 +234,13 @@ function renderEditor(
   activityBarRoot: Root | undefined,
 ) {
   root.render(
-    <Editor
-      bookSlug={window.__SHELFMADE_BOOK_SLUG__}
-      saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
-      previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
-    />,
+    <Suspense fallback={<div className="editor-loading" />}>
+      <Editor
+        bookSlug={window.__SHELFMADE_BOOK_SLUG__}
+        saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
+        previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
+      />
+    </Suspense>,
   )
   chapterNavRoot?.render(<ChapterNav bookSlug={window.__SHELFMADE_BOOK_SLUG__} />)
   activityBarRoot?.render(<ActivityBar />)

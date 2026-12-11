@@ -20,6 +20,13 @@ export default defineConfig({
         'book-page': resolve(SRC_DIR, 'client/book-page.tsx'),
         'index-page': resolve(SRC_DIR, 'client/index-page.tsx'),
       },
+      output: {
+        manualChunks: (id) => {
+          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/'))
+            return 'vendor-react'
+          if (id.includes('/node_modules/radix-ui/')) return 'vendor-radix-ui'
+        },
+      },
     },
   },
 })

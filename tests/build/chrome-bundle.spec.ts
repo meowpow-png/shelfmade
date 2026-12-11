@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { transformSync } from 'esbuild'
 import { type UserConfig } from 'vite'
 
 import { expect, test } from '@playwright/test'
@@ -9,6 +10,9 @@ interface ManifestEntry {
   file: string
   name?: string
   isEntry?: boolean
+  isDynamicEntry?: boolean
+  src?: string
+  dynamicImports?: string[]
 }
 
 // Path built at runtime, not a string literal, so tsc doesn't try to statically resolve the .mts module
@@ -34,5 +38,53 @@ test('the chrome bundle manifest ships one built file per configured entry', asy
 
   for (const entry of entries) {
     expect(distExists('client', entry.file)).toBe(true)
+  }
+})
+
+test('book-page dynamically imports the Editor chunk, and the chunk ships', async () => {
+  const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
+    string,
+    ManifestEntry
+  >
+
+  const bookPage = Object.values(manifest).find((entry) => entry.name === 'book-page')
+  expect(bookPage?.dynamicImports).toContain('src/client/Editor.tsx')
+
+  const editorEntry = manifest['src/client/Editor.tsx']
+  expect(editorEntry?.isDynamicEntry).toBe(true)
+  expect(distExists('client', editorEntry!.file)).toBe(true)
+})
+
+test("book-page's own chunk excludes CodeMirror; the deferred Editor chunk carries it", async () => {
+  const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
+    string,
+    ManifestEntry
+  >
+
+  const bookPage = Object.values(manifest).find((entry) => entry.name === 'book-page')!
+  const editorEntry = manifest['src/client/Editor.tsx']!
+
+  const bookPageSource = readDist('client', bookPage.file)
+  const editorSource = readDist('client', editorEntry.file)
+
+  expect(bookPageSource).not.toContain('EditorView')
+  expect(bookPageSource).not.toContain('EditorState')
+  expect(editorSource).toContain('EditorView')
+  expect(editorSource).toContain('EditorState')
+})
+
+test('every manifest chunk is syntactically valid JS', async () => {
+  const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
+    string,
+    ManifestEntry
+  >
+
+  for (const entry of Object.values(manifest)) {
+    const source = readDist('client', entry.file)
+    // Avoids new Function(), which rejects valid ESM import/export syntax
+    expect(
+      () => transformSync(source, { loader: 'js' }),
+      `${entry.file} failed to parse`,
+    ).not.toThrow()
   }
 })
