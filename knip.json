@@ -1,11 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": [
-    "src/runtime/pagination/*.js",
-    "src/client/render-index.tsx",
-    "src/client/render-book.tsx",
-    "src/client/render-preview-frame.tsx",
-    "tests/build/build.setup.ts"
-  ],
+  "entry": ["src/runtime/pagination/*.js", "tests/build/build.setup.ts"],
   "ignore": ["examples/**", "template/**"]
 }

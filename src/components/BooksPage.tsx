@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 
-import { BookDeleteDialog } from '@/client/BookDeleteDialog'
+import { BookDeleteDialog } from '@/components/BookDeleteDialog'
 import { BookOpenIcon } from '@/generated/icons/BookOpenIcon'
-import { BookRowMenu } from '@/client/BookRowMenu'
-import { NewBookDialog } from '@/client/NewBookDialog'
+import { BookRowMenu } from '@/components/BookRowMenu'
+import { NewBookDialog } from '@/components/NewBookDialog'
 
 export interface BookSummary {
   slug: string

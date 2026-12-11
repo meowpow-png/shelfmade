@@ -2,7 +2,6 @@ import { readdirSync, readFileSync, truncateSync, unlinkSync, writeFileSync } fr
 import { type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, join } from 'node:path'
 import { type FSWatcher } from 'chokidar'
-import { type ViteDevServer } from 'vite'
 
 import { resolveBooksForServer, withOrder, withOrderLock, withTitle } from '@/engine/books'
 import {
@@ -74,7 +73,6 @@ export async function saveChapter(
 }
 
 export async function previewChapter(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterSlug: string,
@@ -82,7 +80,7 @@ export async function previewChapter(
   response: ServerResponse,
 ) {
   const content = await readRequestBody(request)
-  const html = await servePreviewBody(server, root, slug, {
+  const html = await servePreviewBody(root, slug, {
     bookSlug: slug,
     chapterSlug,
     content,

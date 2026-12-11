@@ -115,7 +115,7 @@ export async function startViteServer(
 
   const app = createApp(root, httpServer)
 
-  // These four still need Vite's ssrLoadModule/transformIndexHtml
+  // These two still need Vite's transformIndexHtml
   server.middlewares.use((request, response, next) => {
     if (request.method !== 'GET' || (request.url !== '/' && request.url !== '/index.html')) {
       next()
@@ -130,7 +130,7 @@ export async function startViteServer(
 
   // Body-only SSR, for re-paginating a cached frame without reloading it
   contentRoute(server, /^\/([^/]+)-preview-body$/, 'text/html', 'no-store', (slug) =>
-    servePreviewBody(server, root, slug),
+    servePreviewBody(root, slug),
   )
 
   server.middlewares.use((request, response, next) => {
@@ -160,7 +160,7 @@ export async function startViteServer(
     'POST',
     /^\/books\/([^/]+)\/chapters\/([^/]+)\/preview$/,
     ([slug, chapterSlug]: [string, string], request, response) =>
-      previewChapter(server, root, slug, chapterSlug, request, response),
+      previewChapter(root, slug, chapterSlug, request, response),
   )
 
   // The app server's routes run first; anything unclaimed falls through to Vite (chrome + the four routes above)

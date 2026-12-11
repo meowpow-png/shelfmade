@@ -6,6 +6,9 @@ import { type ViteDevServer } from 'vite'
 
 import { type ChapterOverride, resolveBooksForServer } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
+import { renderBookBody } from '@/engine/render-book'
+import { renderIndexBody } from '@/engine/render-index'
+import { renderPreviewFrameBody } from '@/engine/render-preview-frame'
 import { PACKAGE_ROOT } from '@/package-root'
 
 const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
@@ -57,7 +60,6 @@ export async function serveBookPage(
 
   if (!book) return null
 
-  const { renderBookBody } = await server.ssrLoadModule(resolve(SRC_DIR, 'client/render-book.tsx'))
   const body = renderBookBody()
   const template = readFileSync(resolve(SRC_DIR, 'client/book.html'), 'utf-8')
 
@@ -100,7 +102,6 @@ export async function servePreviewFrame(root: string, slug: string) {
 
 // Same SSR as servePreviewFrame, minus the document shell
 export async function servePreviewBody(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterOverride?: ChapterOverride,
@@ -112,9 +113,6 @@ export async function servePreviewBody(
 
   if (!book) return null
 
-  const { renderPreviewFrameBody } = await server.ssrLoadModule(
-    resolve(SRC_DIR, 'client/render-preview-frame.tsx'),
-  )
   return renderPreviewFrameBody(book.App)
 }
 
@@ -167,9 +165,6 @@ export async function serveIndexPage(server: ViteDevServer, root: string, url: s
     slug,
     title,
   }))
-  const { renderIndexBody } = await server.ssrLoadModule(
-    resolve(SRC_DIR, 'client/render-index.tsx'),
-  )
   const template = readFileSync(resolve(SRC_DIR, 'client/index.html'), 'utf-8')
 
   const html = fillTemplate(template, {
