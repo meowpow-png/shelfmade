@@ -4,7 +4,7 @@ import { type UserConfig } from 'vite'
 
 import { expect, test } from '@playwright/test'
 
-import { distExists, listDistFilesRecursive, readDist } from './dist'
+import { distExists, distFileSize, listDistFilesRecursive, readDist } from './dist'
 
 interface ManifestEntry {
   file: string
@@ -77,6 +77,23 @@ test("book-page's own chunk excludes CodeMirror; the deferred editor chunk carri
 test('the chrome build emits no CSS files; chrome CSS stays out of scope', async () => {
   const cssFiles = listDistFilesRecursive('client').filter((file) => file.endsWith('.css'))
   expect(cssFiles).toEqual([])
+})
+
+test('no chunk balloons past a sane ceiling', async () => {
+  const manifest = JSON.parse(readDist('client/.vite/manifest.json')) as Record<
+    string,
+    ManifestEntry
+  >
+
+  // Generous above real chunk sizes, tight enough to catch bundling vite/esbuild itself
+  const CEILING_BYTES = 2 * 1024 * 1024
+
+  for (const entry of Object.values(manifest)) {
+    expect(
+      distFileSize('client', entry.file),
+      `${entry.file} exceeds ${CEILING_BYTES} bytes`,
+    ).toBeLessThan(CEILING_BYTES)
+  }
 })
 
 test('every manifest chunk is syntactically valid JS', async () => {

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 const DIST_DIR = resolve(__dirname, '../../dist')
@@ -29,4 +29,9 @@ export function listDistFilesRecursive(...segments: string[]): string[] {
   return readdirSync(resolve(DIST_DIR, ...segments), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(DIST_DIR, resolve(entry.parentPath, entry.name)))
+}
+
+export function distFileSize(...segments: string[]): number {
+  requireDist()
+  return statSync(resolve(DIST_DIR, ...segments)).size
 }
