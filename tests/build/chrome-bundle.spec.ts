@@ -4,7 +4,7 @@ import { type UserConfig } from 'vite'
 
 import { expect, test } from '@playwright/test'
 
-import { distExists, readDist } from './dist'
+import { distExists, listDistFilesRecursive, readDist } from './dist'
 
 interface ManifestEntry {
   file: string
@@ -72,6 +72,11 @@ test("book-page's own chunk excludes CodeMirror; the deferred editor chunk carri
   expect(bookPageSource).not.toContain('EditorState')
   expect(editorSource).toContain('EditorView')
   expect(editorSource).toContain('EditorState')
+})
+
+test('the chrome build emits no CSS files; chrome CSS stays out of scope', async () => {
+  const cssFiles = listDistFilesRecursive('client').filter((file) => file.endsWith('.css'))
+  expect(cssFiles).toEqual([])
 })
 
 test('every manifest chunk is syntactically valid JS', async () => {
