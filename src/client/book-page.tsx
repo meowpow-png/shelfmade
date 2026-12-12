@@ -359,6 +359,20 @@ function computeChapterOffset(slug: string): number {
   return offset
 }
 
+// Only a preceding chapter's page count feeds into this one's offset
+function precedesInBookOrder(
+  mountingSlug: string | undefined,
+  targetSlug: string | undefined,
+): boolean {
+  if (!mountingSlug || !targetSlug) return false
+  const slugs = getChaptersStore()
+    .getSnapshot()
+    .map((chapter) => chapter.slug)
+  const mountingIndex = slugs.indexOf(mountingSlug)
+  const targetIndex = slugs.indexOf(targetSlug)
+  return mountingIndex !== -1 && targetIndex !== -1 && mountingIndex < targetIndex
+}
+
 // Swaps just the page token, leaving every other counter the same rule reset untouched
 function withPageOffset(counterReset: string, offset: number): string {
   return counterReset.replace(/\bpage\s+-?\d+/, `page ${offset}`)
@@ -621,8 +635,12 @@ function requestMount(
 
   const selectedSlug = getSelectedChapterStore().getSnapshot()
 
-  // Skip the fast path only if the in-flight mount is writing to this same slug's cache entry
-  if (isSwitch && state.mountingSlug !== selectedSlug) {
+  // Skip the fast path if the in-flight chapter precedes this one, since its offset isn't final yet
+  if (
+    isSwitch &&
+    state.mountingSlug !== selectedSlug &&
+    !precedesInBookOrder(state.mountingSlug, selectedSlug)
+  ) {
     const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
     if (cachedEntry) {
       applyCachedSwitch(container, cachedEntry, sequence)
