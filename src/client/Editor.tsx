@@ -105,10 +105,16 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
       lastSynced: selectedChapter.content,
       bookSlug,
     }
+    // First mount's cached view is seeded from this content, so compare against the page's original snapshot instead
+    const initialContent = window.__SHELFMADE_CHAPTERS__.find(
+      (chapter) => chapter.slug === selectedChapter.slug,
+    )?.content
+    const racedBeforeFirstMount =
+      !previous && initialContent !== undefined && initialContent !== selectedChapter.content
+    const staleCachedView =
+      cachedView !== undefined && cachedView.state.doc.toString() !== fresh.body
     conflictStore.set(
-      cachedView && cachedView.state.doc.toString() !== fresh.body
-        ? selectedChapter.content
-        : undefined,
+      racedBeforeFirstMount || staleCachedView ? selectedChapter.content : undefined,
     )
     // activeChapterRef/saveTimerRef/conflictStore/saveChapterNow are stable, not render inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
