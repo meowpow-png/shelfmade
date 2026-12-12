@@ -55,7 +55,7 @@ export default defineConfig({
       name: 'firefox-integration',
       testMatch: integrationTests,
       workers: 1,
-      dependencies: ['chromium-integration'],
+      dependencies: process.env.CI ? [] : ['chromium-integration'],
       use: devices['Desktop Firefox'],
     },
     {
