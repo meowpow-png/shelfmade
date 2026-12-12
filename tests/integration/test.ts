@@ -33,10 +33,16 @@ interface BookStylesheetServerFixture {
   sandbox: BookSandbox
 }
 
+interface BookLiveSocketServerFixture {
+  baseURL: string
+  sandbox: BookSandbox
+}
+
 type OpenBooksPage = () => Promise<void>
 
 interface BookFixtures {
   bookCreateServer: BookCreateServerFixture
+  bookLiveSocketServer: BookLiveSocketServerFixture
   bookPreviewServer: BookPreviewServerFixture
   bookStylesheetServer: BookStylesheetServerFixture
   booksPageServer: BooksPageServerFixture
@@ -119,6 +125,29 @@ export const test = base.extend<BookFixtures>({
               }),
             sandbox,
           })
+        } finally {
+          await server.close()
+        }
+      } finally {
+        sandbox.cleanup()
+        releaseLock()
+      }
+    },
+    { timeout: 180_000 },
+  ],
+  bookLiveSocketServer: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright requires object destructuring.
+    async ({}, provide, testInfo) => {
+      const releaseLock = await acquireBookIntegrationLock()
+      const sandbox = createBookSandbox()
+      const port = 9499 + testInfo.workerIndex
+
+      try {
+        const server = await startViteServer(sandbox.root, port)
+        const baseURL = `http://127.0.0.1:${port}`
+
+        try {
+          await provide({ baseURL, sandbox })
         } finally {
           await server.close()
         }

@@ -53,6 +53,29 @@ Both depend on the sibling layout described above: wherever their compiled modul
 
 ## Client UI
 
-`src/client`, Shelfmade's own browser UI, ships as real TypeScript/TSX source and is never compiled by the build. It's transformed by Vite at request time instead, inside the dev server, whether that's running against this repository or an installed copy.
+`src/client`, Shelfmade's own browser UI, ships as real TypeScript/TSX source and is never compiled by the main build. What happens to it next depends on which command is running.
 
-No pre-built, bundled alternative exists; every session pays Vite's live transform cost.
+`shelfmade dev` transforms it with Vite at request time, trading a live-transform cost for instant edits.
+
+`shelfmade serve` instead reads a chrome bundle pre-built ahead of time by `build:chrome` (`vite.config.chrome.mts`), which writes compiled chunks and a manifest into `dist/client/`. It resolves entry URLs from that manifest and fails fast if it's missing, rather than falling back to a live transform.
+
+```mermaid
+flowchart LR
+    Src["src/client/ (TSX)"] -->|dev: live Vite transform| DevServer["shelfmade dev"]
+    Src -->|build:chrome, ahead of time| DistClient["dist/client/\n(chunks + manifest)"]
+    DistClient -->|serve reads the manifest| ServeServer["shelfmade serve"]
+```
+
+## Chrome bundle
+
+Each page gets its own entry chunk. Rollup automatically splits out whatever those entries share into separate chunks too:
+
+| Chunk           | Contents                            | Loading                                   |
+| --------------- | ----------------------------------- | ----------------------------------------- |
+| `book-page`     | Book page's own app code            | Eager entry                               |
+| `index-page`    | Books list's own app code           | Eager entry                               |
+| `vendor-react`  | `react` + `react-dom`               | Eager, shared by both entries             |
+| `chrome-shared` | Icons, `RowMenu`, and `radix-ui`    | Eager, shared by both entries             |
+| `editor`        | The editor component and CodeMirror | Dynamic, fetched once a chapter is opened |
+
+CodeMirror is the one chunk split deliberately rather than left to Rollup: nothing on the book page needs it until a chapter is actually opened, so it sits behind a dynamic import instead of loading with everything else.

@@ -1,18 +1,21 @@
 import createDebug from 'debug'
+import { lazy, Suspense } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { Editor, type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/Editor'
+import { type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/editor-session'
+import { getLiveSocket } from '@/client/live-socket'
 import { getPreviewBridge } from '@/client/preview-bridge'
-// Side-effect only - keeps chapter edits in Vite's module graph so HMR fires, see that file
-import '@/client/resolve-book'
 // Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
 import '@/client/runtime-css-reload'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 
 const debug = createDebug('shelfmade:preview-perf')
+
+// Dynamic import keeps CodeMirror out of book-page's eager chunk
+const Editor = lazy(() => import('@/client/Editor').then((module) => ({ default: module.Editor })))
 
 interface Previewer {
   chunker: { removePages(): void; pages: { removeListeners(): void }[] }
@@ -148,6 +151,20 @@ if (bookCssChangedHot) {
   })
 }
 
+// Guarded on hot.data so HMR remounts don't stack duplicate subscriptions
+const chapterChangedHot = import.meta.hot
+if (!chapterChangedHot?.data.chapterChangedWired) {
+  if (chapterChangedHot) chapterChangedHot.data.chapterChangedWired = true
+  // Replaces relying on Vite's own HMR for an on-disk chapter edit made outside the editor
+  getLiveSocket().on('shelfmade:chapter-changed', (payload) => {
+    const { slug } = payload as { slug: string }
+    if (slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
+    scheduleMount(container)
+    // Refetches chapters so the editor pane and its conflict banner pick up the on-disk edit too
+    if (editorContainer) mountEditor(editorContainer, chapterNavContainer, activityBarContainer)
+  })
+}
+
 const booksCrumb = document.querySelector<HTMLAnchorElement>('a.topbar-crumb')
 
 if (booksCrumb) {
@@ -217,11 +234,13 @@ function renderEditor(
   activityBarRoot: Root | undefined,
 ) {
   root.render(
-    <Editor
-      bookSlug={window.__SHELFMADE_BOOK_SLUG__}
-      saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
-      previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
-    />,
+    <Suspense fallback={<div className="editor-loading" />}>
+      <Editor
+        bookSlug={window.__SHELFMADE_BOOK_SLUG__}
+        saveDebounceMs={window.__SHELFMADE_SAVE_DEBOUNCE_MS__}
+        previewDebounceMs={window.__SHELFMADE_PREVIEW_DEBOUNCE_MS__}
+      />
+    </Suspense>,
   )
   chapterNavRoot?.render(<ChapterNav bookSlug={window.__SHELFMADE_BOOK_SLUG__} />)
   activityBarRoot?.render(<ActivityBar />)
@@ -264,7 +283,7 @@ function scheduleMount(container: HTMLElement) {
 // Fallback cache for when there's no import.meta.hot
 let computeFramePromise: Promise<HTMLIFrameElement> | undefined
 let displayFramePromise: Promise<HTMLIFrameElement> | undefined
-let stylesheets: unknown[] | undefined
+let stylesheetsPromise: Promise<unknown[]> | undefined
 let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
 
@@ -340,6 +359,20 @@ function computeChapterOffset(slug: string): number {
   return offset
 }
 
+// Only a preceding chapter's page count feeds into this one's offset
+function precedesInBookOrder(
+  mountingSlug: string | undefined,
+  targetSlug: string | undefined,
+): boolean {
+  if (!mountingSlug || !targetSlug) return false
+  const slugs = getChaptersStore()
+    .getSnapshot()
+    .map((chapter) => chapter.slug)
+  const mountingIndex = slugs.indexOf(mountingSlug)
+  const targetIndex = slugs.indexOf(targetSlug)
+  return mountingIndex !== -1 && targetIndex !== -1 && mountingIndex < targetIndex
+}
+
 // Swaps just the page token, leaving every other counter the same rule reset untouched
 function withPageOffset(counterReset: string, offset: number): string {
   return counterReset.replace(/\bpage\s+-?\d+/, `page ${offset}`)
@@ -373,16 +406,41 @@ function propagateAllOffsets() {
   }
 }
 
-// Extracted once per session; a fresh previewer per pass still shares this same array
-function ensureStylesheets(computeDoc: Document, newPreviewer: Previewer): unknown[] {
+// Polisher.add() re-fetches any href it's given, so this fetches the text once for every previewer to share
+function ensureStylesheets(computeDoc: Document, newPreviewer: Previewer): Promise<unknown[]> {
   const hot = import.meta.hot
-  // A clone, not the live computeDoc - removeStyles() strips it in place
+  // Caches the promise, not its awaited value, so concurrent chapter passes can't race past an unset cache
   if (hot) {
-    hot.data.stylesheets ??= newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
-    return hot.data.stylesheets
+    hot.data.stylesheetsPromise ??= fetchStylesheets(computeDoc, newPreviewer)
+    return hot.data.stylesheetsPromise
   }
-  stylesheets ??= newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
-  return stylesheets
+  stylesheetsPromise ??= fetchStylesheets(computeDoc, newPreviewer)
+  return stylesheetsPromise
+}
+
+// removeStyles() returns link hrefs as strings and inline <style> tags already as {url: text}
+async function fetchStylesheets(computeDoc: Document, newPreviewer: Previewer): Promise<unknown[]> {
+  // computeDoc already has these <link> tags loaded, so their text can be read off its CSSOM instead of fetched
+  const loaded = new Map(
+    Array.from(computeDoc.styleSheets, (sheet) => [sheet.href, sheet] as const).filter(
+      ([href]) => href !== null,
+    ),
+  )
+  const entries = newPreviewer.removeStyles(computeDoc.cloneNode(true) as Document)
+  return Promise.all(
+    entries.map(async (entry) => {
+      if (typeof entry !== 'string') return entry
+      const text =
+        readStylesheetText(loaded.get(entry)) ??
+        (await fetch(entry).then((response) => response.text()))
+      return { [entry]: text }
+    }),
+  )
+}
+
+function readStylesheetText(sheet: CSSStyleSheet | undefined): string | undefined {
+  if (!sheet) return undefined
+  return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
 }
 
 // Forces the next getComputeFrame() to re-navigate, so even @import-pulled CSS comes in fresh
@@ -393,11 +451,11 @@ async function resetComputeFrame(container: HTMLElement) {
 
   if (hot) {
     hot.data.computeFramePromise = undefined
-    hot.data.stylesheets = undefined
+    hot.data.stylesheetsPromise = undefined
     hot.data.previewer = undefined
   } else {
     computeFramePromise = undefined
-    stylesheets = undefined
+    stylesheetsPromise = undefined
     previewer = undefined
   }
   getPaginationCache().clear()
@@ -468,7 +526,7 @@ async function paginateChapterIntoCache(
 ) {
   disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
-  const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+  const activeStylesheets = await ensureStylesheets(computeDoc, newPreviewer)
 
   await waitForImages(chapterSection)
 
@@ -577,8 +635,12 @@ function requestMount(
 
   const selectedSlug = getSelectedChapterStore().getSnapshot()
 
-  // Skip the fast path only if the in-flight mount is writing to this same slug's cache entry
-  if (isSwitch && state.mountingSlug !== selectedSlug) {
+  // Skip the fast path if the in-flight chapter precedes this one, since its offset isn't final yet
+  if (
+    isSwitch &&
+    state.mountingSlug !== selectedSlug &&
+    !precedesInBookOrder(state.mountingSlug, selectedSlug)
+  ) {
     const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
     if (cachedEntry) {
       applyCachedSwitch(container, cachedEntry, sequence)
@@ -682,7 +744,7 @@ async function repaginate(
 
   disableResizeObserver(computeWin)
   const newPreviewer = new computeWin.Paged.Previewer()
-  const activeStylesheets = ensureStylesheets(computeDoc, newPreviewer)
+  const activeStylesheets = await ensureStylesheets(computeDoc, newPreviewer)
 
   const renderTarget = computeDoc.createElement('div')
   computeDoc.body.appendChild(renderTarget)

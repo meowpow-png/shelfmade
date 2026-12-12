@@ -59,6 +59,29 @@ export async function holdBackgroundPaginationFetch(page: Page) {
   }
 }
 
+// Counts requests whose URL matches pattern, from the moment this is called
+export function countRequestsTo(page: Page, pattern: RegExp): () => number {
+  let count = 0
+  page.on('request', (request) => {
+    if (pattern.test(request.url())) count += 1
+  })
+  return () => count
+}
+
+// Checks CSSOM directly, since Firefox can join a second concurrent identical-URL request onto the first without ever emitting its own request event
+export async function stylesheetLoadedIn(
+  page: Page,
+  frameUrlPart: string,
+  hrefSubstring: string,
+): Promise<boolean> {
+  const frame = page.frames().find((candidate) => candidate.url().includes(frameUrlPart))!
+  return frame.evaluate(
+    (substring) =>
+      Array.from(document.styleSheets).some((sheet) => (sheet.href ?? '').includes(substring)),
+    hrefSubstring,
+  )
+}
+
 // Holds a live chapter edit's own preview fetch, so a test can force it to queue behind other compute work deterministically
 export async function holdOwnPreviewFetch(page: Page) {
   let releasePreviewFetch!: () => void

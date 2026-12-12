@@ -4,11 +4,12 @@ This explains how Shelfmade serves CSS, JS, images, and fonts, and why so much o
 
 ## Overview
 
-Three kinds of asset get served raw, straight off disk, instead of being transformed by Vite:
+Four kinds of asset get served raw, straight off disk, instead of being transformed by Vite:
 
 - The editor's own CSS, JS, fonts, and the paged.js polyfill
 - A book's own CSS, images, and fonts
 - Component CSS, which would otherwise pass through Vite like any other source file
+- The editor chrome's own pre-built bundle, once a production build exists
 
 ## Bypassing Vite
 
@@ -17,6 +18,8 @@ Vite's dev pipeline works well for application code, but it has two problems for
 First, an installed copy of Shelfmade (not running through Vite at all) needs to serve the exact same files the exact same way. If dev mode served them through Vite's transforms, dev and production would diverge, and that gap could mask bugs.
 
 Second, there's a more specific problem: pagedjs's Polisher (the part of paged.js responsible for stylesheets) fetches CSS using a plain XHR request. It expects a plain CSS file back. By default, Vite serves `.css` under `/@fs/` wrapped as a JS module meant for `import`, not for XHR. So Shelfmade's own plugin steps in front of both book CSS and `/@fs/...css` requests and serves the raw file itself before Vite gets a chance to wrap it.
+
+The pre-built chrome bundle is a different case entirely: there's no Vite server running to bypass. An installed package serves the editor chrome from a one-time production build, done ahead of time, not transformed on each request. The build output already is the final JS and CSS, so "raw" just means streaming those files as-is.
 
 ```mermaid
 flowchart TD
@@ -33,6 +36,8 @@ flowchart TD
 
 **Component CSS** is matched differently from the other two. It has no URL shape of its own. Instead, it's matched by being a `.css` file arriving through Vite's existing `/@fs/...` passthrough. Shelfmade's plugin watches for that pattern and re-serves it raw, for the same XHR reason described above.
 
+**The chrome bundle** is served through its own route, under the same path shape Vite itself would have used for a production build's hashed output. This route only exists in a production serve: dev mode serves the editor chrome's entry from source instead, since there's no pre-build to point at yet.
+
 ```mermaid
 flowchart LR
     subgraph Runtime
@@ -44,13 +49,22 @@ flowchart LR
     subgraph ComponentCss
         E["/@fs/path/to/file.css"] --> F["same file, served raw"]
     end
+    subgraph ChromeBundle
+        G["/assets/assetPath"] --> H["the pre-built chrome bundle, production serve only"]
+    end
 ```
 
-All three go through the same raw-serving logic: check the file exists, set a `Content-Type` based on extension, set `Cache-Control: no-store` (so a stale cached response can't linger), and stream it. If the file isn't there, the request falls through to whatever's next in the middleware chain; there's no custom 404 here.
+All four go through the same raw-serving logic: check the file exists, set a `Content-Type` based on extension, set a `Cache-Control` header, and stream it. If the file isn't there, the request falls through to whatever's next in the middleware chain; there's no custom 404 here.
+
+The `Cache-Control` value depends on how trustworthy the file's content is for as long as a browser might hold onto it:
+
+- Book assets and component CSS are always `no-store`. Both are live-editable book content, so a stale cached response could show the wrong thing after an edit.
+- Runtime assets are `no-store` in dev, where the underlying file can change at any time, but `public, max-age=3600` in a production serve, where the chrome's source is fixed for the server's lifetime.
+- The chrome bundle is always cacheable indefinitely (`public, max-age=31536000, immutable`), since its filenames are content-hashed by the build. A changed file is a different URL, so a long-lived cache can never serve stale content for it.
 
 ## Filesystem watchers
 
-Vite's HMR only works for files it knows about, and none of these three asset kinds are in that graph. "Edit it, see it update" isn't automatic here: Shelfmade has to watch the filesystem itself and notify the browser of what changed.
+Vite's HMR only works for files it knows about, and none of these asset kinds are in that graph. "Edit it, see it update" isn't automatic here: Shelfmade has to watch the filesystem itself and notify the browser of what changed. This only applies to dev: a production serve has no Vite instance to drive HMR in the first place, and the chrome bundle is fixed for that server's lifetime anyway, so there's nothing to watch there.
 
 ### Runtime stylesheets
 

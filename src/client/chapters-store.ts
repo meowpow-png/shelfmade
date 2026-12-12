@@ -1,4 +1,4 @@
-import { type EditorChapter } from '@/client/Editor'
+import { type EditorChapter } from '@/client/editor-session'
 
 // Lets separate React roots share one chapter list.
 const hot = import.meta.hot

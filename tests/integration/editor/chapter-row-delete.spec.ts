@@ -1,9 +1,7 @@
 import { existsSync } from 'node:fs'
 
 import { chapterPath } from '../../book-sandbox'
-import { chapterDeletionPort, expect, test } from './test'
-
-test.use({ editorServerOptions: { portBase: chapterDeletionPort() } })
+import { expect, test } from './test'
 
 test('clicking Delete opens a confirmation dialog titled with the chapter name', async ({
   openBook,

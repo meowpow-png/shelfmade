@@ -5,6 +5,7 @@ import { build } from '@/cli/build'
 import { dev } from '@/cli/dev'
 import { init } from '@/cli/init'
 import { pdf } from '@/cli/pdf'
+import { serve } from '@/cli/serve'
 
 const DEFAULT_PORT = 8080
 
@@ -19,6 +20,7 @@ const COMMANDS: Record<string, (options: CommandOptions) => Promise<unknown>> = 
   dev: ({ root, port }) => dev(root, port),
   init: async ({ root, link }) => init(root, link),
   pdf: ({ root }) => pdf(root),
+  serve: ({ root, port }) => serve(root, port),
 }
 
 // noinspection HtmlDeprecatedTag,XmlDeprecatedElement
@@ -30,10 +32,11 @@ Commands:
   dev            Serve the books with live reload, rebuilding on every change
   init [dir]     Create a book project in dir (default: current directory)
   pdf            Render and print every configured book to PDF
+  serve          Serve the books from the pre-built chrome, with no live reload
 
 Options:
   --root <dir>   Book project directory (default: current directory)
-  --port <n>     Port for dev (default: ${DEFAULT_PORT})
+  --port <n>     Port for dev/serve (default: ${DEFAULT_PORT})
   -h, --help     Show this help`
 
 // noinspection JSUnusedGlobalSymbols

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { type BookSandbox, chapterPath } from '../../book-sandbox'
-import { customBaselinePort, expect, test } from './test'
+import { prepareSandboxPort, expect, test } from './test'
 
 // Tests share a mutable worker sandbox and must run in declaration order.
 test.describe.configure({ mode: 'serial' })
@@ -15,7 +15,7 @@ function removeFieldNoteOrders(sandbox: BookSandbox) {
 }
 
 test.use({
-  editorServerOptions: { portBase: customBaselinePort(), prepareSandbox: removeFieldNoteOrders },
+  editorServerOptions: { portBase: prepareSandboxPort(), prepareSandbox: removeFieldNoteOrders },
 })
 
 // Each test renames a different chapter to a distinct title, so none needs to undo another's

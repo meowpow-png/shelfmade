@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getChaptersStore } from '@/client/chapters-store'
 import { ChapterDeleteDialog } from '@/client/ChapterDeleteDialog'
 import { ChapterRowMenu } from '@/client/ChapterRowMenu'
-import { discardEditorView, type EditorChapter } from '@/client/Editor'
+import { discardEditorView, type EditorChapter } from '@/client/editor-session'
 import { getNavCollapsedStore } from '@/client/nav-collapsed-store'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 

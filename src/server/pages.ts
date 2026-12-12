@@ -2,10 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import createDebug from 'debug'
-import { type ViteDevServer } from 'vite'
 
-import { type ChapterOverride, resolveBooksViaVite } from '@/engine/books'
+import { type ChapterOverride, resolveBooksForServer } from '@/engine/books'
 import { renderDocument, renderTopbar } from '@/engine/document'
+import { renderBookBody } from '@/engine/render-book'
+import { renderIndexBody } from '@/engine/render-index'
+import { renderPreviewFrameBody } from '@/engine/render-preview-frame'
 import { PACKAGE_ROOT } from '@/package-root'
 
 const SRC_DIR = resolve(PACKAGE_ROOT, 'src')
@@ -24,6 +26,14 @@ export const EDITOR_SAVE_DEBOUNCE_MS = 200
 // Floor ~50ms: lower risks pushPreview responses resolving out of order
 const EDITOR_PREVIEW_DEBOUNCE_MS = 50
 
+export type ChromeEntry = 'book-page' | 'index-page'
+
+// Lets pages.ts stay agnostic to whether chrome comes from Vite or a pre-built manifest
+export interface Chrome {
+  entryUrl(entry: ChromeEntry): string
+  transformHtml(url: string, html: string): Promise<string>
+}
+
 // Function-form replace avoids values like "$1" being read as patterns
 function fillTemplate(template: string, values: Record<string, string>) {
   return Object.entries(values).reduce(
@@ -32,13 +42,8 @@ function fillTemplate(template: string, values: Record<string, string>) {
   )
 }
 
-async function findBook(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  chapterOverride?: ChapterOverride,
-) {
-  const books = await resolveBooksViaVite(server, root, chapterOverride)
+async function findBook(root: string, slug: string, chapterOverride?: ChapterOverride) {
+  const books = await resolveBooksForServer(root, chapterOverride)
   return books.find((candidate) => candidate.slug === slug) ?? null
 }
 
@@ -52,17 +57,11 @@ function resolveStylesheets(slug: string, dir: string, componentCss: string[]): 
   return [...componentCss.map((path) => `/@fs${path}`), ...bookCss]
 }
 
-export async function serveBookPage(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-  url: string,
-) {
-  const book = await findBook(server, root, slug)
+export async function serveBookPage(chrome: Chrome, root: string, slug: string, url: string) {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
-  const { renderBookBody } = await server.ssrLoadModule(resolve(SRC_DIR, 'client/render-book.tsx'))
   const body = renderBookBody()
   const template = readFileSync(resolve(SRC_DIR, 'client/book.html'), 'utf-8')
 
@@ -81,16 +80,15 @@ export async function serveBookPage(
     __SHELFMADE_EDITOR_PREVIEW_DEBOUNCE_MS__: String(EDITOR_PREVIEW_DEBOUNCE_MS),
     __SHELFMADE_HMR_SUPPRESS_MS__: String(HMR_REMOUNT_SUPPRESS_WINDOW_MS),
     __SHELFMADE_DEBUG_JSON__: JSON.stringify(process.env.DEBUG ?? ''),
-    __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/book-page.tsx')}`,
+    __SHELFMADE_ENTRY_URL__: chrome.entryUrl('book-page'),
   })
 
-  // transformIndexHtml also injects Vite's HMR client, intercepted once remount logic lands
-  return server.transformIndexHtml(url, html)
+  return chrome.transformHtml(url, html)
 }
 
 // Body stays empty; the client fills it via repaginate()/servePreviewBody, never auto-pagination's output
-export async function servePreviewFrame(server: ViteDevServer, root: string, slug: string) {
-  const book = await findBook(server, root, slug)
+export async function servePreviewFrame(root: string, slug: string) {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -105,27 +103,23 @@ export async function servePreviewFrame(server: ViteDevServer, root: string, slu
 
 // Same SSR as servePreviewFrame, minus the document shell
 export async function servePreviewBody(
-  server: ViteDevServer,
   root: string,
   slug: string,
   chapterOverride?: ChapterOverride,
 ) {
   // Times chapter read + MDX compile/cache cost alone
   const resolveStart = performance.now()
-  const book = await findBook(server, root, slug, chapterOverride)
+  const book = await findBook(root, slug, chapterOverride)
   debug('resolve-books %dms', performance.now() - resolveStart)
 
   if (!book) return null
 
-  const { renderPreviewFrameBody } = await server.ssrLoadModule(
-    resolve(SRC_DIR, 'client/render-preview-frame.tsx'),
-  )
   return renderPreviewFrameBody(book.App)
 }
 
 // Scriptless shell for pages already paginated elsewhere; gets the dev-only zoom since the user sees it directly
-export async function serveDisplayFrame(server: ViteDevServer, root: string, slug: string) {
-  const book = await findBook(server, root, slug)
+export async function serveDisplayFrame(root: string, slug: string) {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -146,12 +140,8 @@ export async function serveDisplayFrame(server: ViteDevServer, root: string, slu
 }
 
 // Same shape as __SHELFMADE_CHAPTERS_JSON__ in serveBookPage, re-read fresh from disk
-export async function serveChapters(
-  server: ViteDevServer,
-  root: string,
-  slug: string,
-): Promise<string | null> {
-  const book = await findBook(server, root, slug)
+export async function serveChapters(root: string, slug: string): Promise<string | null> {
+  const book = await findBook(root, slug)
 
   if (!book) return null
 
@@ -160,34 +150,30 @@ export async function serveChapters(
 
 // Re-reads from disk so the response reflects any order/title rewrites the mutation just made
 export async function respondWithChapters(
-  server: ViteDevServer,
   root: string,
   slug: string,
   response: ServerResponse,
   statusCode: number,
 ) {
-  const json = await serveChapters(server, root, slug)
+  const json = await serveChapters(root, slug)
   response.statusCode = statusCode
   response.setHeader('Content-Type', 'application/json')
   response.end(json ?? '[]')
 }
 
-export async function serveIndexPage(server: ViteDevServer, root: string, url: string) {
-  const books = (await resolveBooksViaVite(server, root)).map(({ slug, title }) => ({
+export async function serveIndexPage(chrome: Chrome, root: string, url: string) {
+  const books = (await resolveBooksForServer(root)).map(({ slug, title }) => ({
     slug,
     title,
   }))
-  const { renderIndexBody } = await server.ssrLoadModule(
-    resolve(SRC_DIR, 'client/render-index.tsx'),
-  )
   const template = readFileSync(resolve(SRC_DIR, 'client/index.html'), 'utf-8')
 
   const html = fillTemplate(template, {
     __SHELFMADE_TOPBAR__: renderTopbar([{ label: 'Books' }]),
     __SHELFMADE_BOOKS_ROOT__: renderIndexBody(books),
     __SHELFMADE_BOOKS_JSON__: JSON.stringify(books),
-    __SHELFMADE_ENTRY_URL__: `/@fs${resolve(SRC_DIR, 'client/index-page.tsx')}`,
+    __SHELFMADE_ENTRY_URL__: chrome.entryUrl('index-page'),
   })
 
-  return server.transformIndexHtml(url, html)
+  return chrome.transformHtml(url, html)
 }

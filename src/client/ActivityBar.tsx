@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { BookOpenIcon } from '@/client/BookOpenIcon'
+import { BookOpenIcon } from '@/generated/icons/BookOpenIcon'
 import { getNavCollapsedStore } from '@/client/nav-collapsed-store'
 
 export function ActivityBar() {

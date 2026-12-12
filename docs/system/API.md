@@ -447,3 +447,49 @@ GET /books/{slug}/{assetPath}
 
 - `200 OK` - Asset served successfully
 - Falls through to the next middleware (no app-level 404) if the book or file doesn't exist
+
+### Serve Chrome Bundle Asset
+
+Serves a pre-built, content-hashed chrome asset shipped with the package. Serve mode only; dev serves its entry from source instead.
+
+**Path**
+
+```text
+GET /assets/{assetPath}
+```
+
+**Path Parameters**
+
+| Parameter | Type   | Required | Description                     |
+| --------- | ------ | -------- | ------------------------------- |
+| assetPath | string | yes      | Path under the chrome build dir |
+
+**Response**
+
+`Cache-Control: public, max-age=31536000, immutable`. Safe to cache forever since filenames are content-hashed by the chrome build.
+
+**Responses**
+
+- `200 OK` - Asset served successfully
+- Falls through to the next middleware (no app-level 404) if the file doesn't exist
+
+### Serve Component CSS
+
+Serves a book's own component CSS, requested by absolute filesystem path. Used by pagedjs's Polisher, which XHRs stylesheets as raw CSS rather than loading them as a JS module.
+
+**Path**
+
+```text
+GET /@fs/{cssPath}
+```
+
+**Path Parameters**
+
+| Parameter | Type   | Required | Description                              |
+| --------- | ------ | -------- | ---------------------------------------- |
+| cssPath   | string | yes      | Absolute filesystem path to the CSS file |
+
+**Responses**
+
+- `200 OK` - Asset served successfully
+- Falls through to the next middleware (no app-level 404) if the file doesn't exist

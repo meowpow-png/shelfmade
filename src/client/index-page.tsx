@@ -1,6 +1,6 @@
 import { hydrateRoot } from 'react-dom/client'
 
-import { BooksPage, type BookSummary } from '@/client/BooksPage'
+import { BooksPage, type BookSummary } from '@/components/BooksPage'
 // Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
 import '@/client/runtime-css-reload'
 
