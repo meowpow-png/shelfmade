@@ -1,6 +1,6 @@
 # Client/Server Communication
 
-This explains how the browser and the dev server talk to each other during editing: how the editor gets there in the first place, what happens on each edit, what happens when you switch chapters, and what happens when a stylesheet changes.
+This explains how the browser and the server talk to each other during editing: how the editor gets there in the first place, what happens on each edit, what happens when you switch chapters, and what happens when a stylesheet changes. Shelfmade runs as either a dev server (backed by Vite, source served live) or a production serve (a pre-built chrome bundle, no Vite involved). Most of what follows is shared by both; where it isn't, that's called out.
 
 ## Overview
 
@@ -11,12 +11,12 @@ There are two ways they talk:
 - Regular requests, a standard HTTP request/response pair, for saving a chapter and asking for a fresh preview
 - Live connections that stay open the whole time, which the server uses to push updates to the browser without being asked
 
-Two separate live connections exist: Vite's own HMR WebSocket for stylesheet updates, and a dedicated WebSocket for chapter-content changes made outside the editor. The latter is kept separate because it must also work without Vite's dev server; stylesheet updates don't need that.
+Two separate live connections exist: Vite's own HMR WebSocket for stylesheet updates, and a dedicated WebSocket for chapter-content changes made outside the editor. The latter is kept separate because it must also work without Vite's dev server; stylesheet updates don't need that, in the sense that they only exist with Vite's dev server in the first place. A production serve has no Vite instance, so stylesheet changes there currently have no live-update path at all; see "Stylesheet updates" below.
 
 ```mermaid
 flowchart LR
-    Client["Client (browser)"] -->|save / ask for preview| Server[Dev server]
-    Server -->|"pushes stylesheet updates (Vite HMR socket)"| Client
+    Client["Client (browser)"] -->|save / ask for preview| Server[Server]
+    Server -->|"pushes stylesheet updates (Vite HMR socket, dev only)"| Client
     Server -->|"pushes chapter-change notifications (dedicated socket)"| Client
 ```
 
@@ -32,7 +32,7 @@ These are kept apart on purpose. If saving is slow for some reason, that shouldn
 ```mermaid
 sequenceDiagram
     participant Client as Client (browser)
-    participant Server as Dev server
+    participant Server as Server
     participant Files as Host filesystem
 
     Client->>Server: send current text (after a short pause)
@@ -90,7 +90,7 @@ If a chapter is edited some other way (e.g., directly on disk), there's no reque
 ```mermaid
 sequenceDiagram
     participant Files as Host filesystem
-    participant Server as Dev server
+    participant Server as Server
     participant Client as Client (browser)
 
     Files->>Server: chapter file changed outside the editor
@@ -101,7 +101,7 @@ sequenceDiagram
 
 ## Stylesheet updates
 
-Every stylesheet in Shelfmade, whether it's editor chrome CSS or book content CSS, is served to the browser as a raw, unprocessed file rather than run through Vite's normal dev pipeline. That's deliberate: it keeps serving identical between development and an installed copy of Shelfmade. The tradeoff is that none of these files get Vite's native "edit it, see it update, no reload" handling, since that only works for files Vite's own pipeline knows about. So the server watches for stylesheet changes and notifies the browser over the live connection.
+Every stylesheet in Shelfmade, whether it's editor chrome CSS or book content CSS, is served to the browser as a raw, unprocessed file rather than run through Vite's normal dev pipeline. That's deliberate: it keeps serving identical between development and an installed copy of Shelfmade. The tradeoff is that none of these files get Vite's native "edit it, see it update, no reload" handling, since that only works for files Vite's own pipeline knows about. So, in dev, the server watches for stylesheet changes and notifies the browser over the live connection.
 
 There are two different reactions to that message, depending on what changed:
 
@@ -117,3 +117,5 @@ flowchart TD
     Server -->|"book content CSS changed"| Redo["Forget cached pages, redo layout"]
     Server -->|"anything else"| Reload["Full page reload"]
 ```
+
+This whole mechanism is dev-only. It's built on the filesystem watchers that feed Vite's own HMR socket, and a production serve doesn't run Vite at all. A production serve's editor chrome is a fixed, pre-built bundle, so that half doesn't need live updates. Book content CSS is still genuinely editable under a production serve, but there's currently no watcher wired up for it there, so an edit to it won't be reflected until the next full reload you trigger yourself.
