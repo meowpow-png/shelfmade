@@ -123,16 +123,16 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
   function handleBodyChange(body: string) {
     const active = activeChapterRef.current
     if (!active) return
-    const content = active.frontmatter + body
 
     clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(() => {
-      saveChapterNow(bookSlug, active.slug, content)
+      // Read frontmatter at fire time, not capture time, so an external rename isn't clobbered
+      saveChapterNow(bookSlug, active.slug, active.frontmatter + body)
     }, saveDebounceMs)
 
     clearTimeout(previewTimerRef.current)
     previewTimerRef.current = setTimeout(() => {
-      pushPreview(bookSlug, active.slug, content)
+      pushPreview(bookSlug, active.slug, active.frontmatter + body)
     }, previewDebounceMs)
   }
 
