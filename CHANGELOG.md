@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `shelfmade serve` to run the editor from a pre-built bundle (#25)
+- `shelfmade serve` to run the editor from a pre-built bundle ([#25])
 
 ### Changed
 
@@ -19,15 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Rapid book renames could revert to an older title (#16)
-- Component CSS broke build and PDF export (#15)
-- Live preview ignored book and component CSS changes (#9)
-- CSS live reload stopped working after a chapter edit (#20)
-- Editor chrome CSS edits forced a full page reload (#21)
-- Editor chrome layout shifted on load (#22)
-- Index page content shifted from a font swap (#23)
-- Reselecting an externally edited chapter showed stale content (#24)
-- Preview went blank when switching back to a previously-edited chapter (#26)
+- Rapid book renames could revert to an older title ([#16])
+- Component CSS broke build and PDF export ([#15])
+- Live preview ignored book and component CSS changes ([#9])
+- CSS live reload stopped working after a chapter edit ([#20])
+- Editor chrome CSS edits forced a full page reload ([#21])
+- Editor chrome layout shifted on load ([#22])
+- Index page content shifted from a font swap ([#23])
+- Reselecting an externally edited chapter showed stale content ([#24])
+- Preview went blank when switching back to a previously-edited chapter ([#26])
 
 ### Security
 
@@ -43,27 +43,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Link from the visual editor back to the books page, in the topbar breadcrumb
 - Ability to rename books from their row menu on the books page
 - Empty state for books page when there are no books yet
-- Per-chapter pagination caching (book-wide page numbers and instant chapter switching) (#10)
-- Automatic browser reload when runtime assets change in dev (#8)
+- Per-chapter pagination caching (book-wide page numbers and instant chapter switching) ([#10])
+- Automatic browser reload when runtime assets change in dev ([#8])
 - Fade at the top and bottom of the chapter list when there's more to scroll to
 
 ### Changed
 
 - New book slugs no longer change if the book is renamed
 - Chapters start on a new page by default
-- Typing in a chapter no longer repaginates the whole book, fixing editor lag (#6)
-- Live preview shows only the chapter being edited, instead of the full book (#6)
+- Typing in a chapter no longer repaginates the whole book, fixing editor lag ([#6])
+- Live preview shows only the chapter being edited, instead of the full book ([#6])
 - Live preview no longer waits on the chapter save to update
 
 ### Fixed
 
-- Chapter navigation scrollbar (#1)
-- Stale runtime files being served during dev (#7)
-- Pagination crash on cold load with slow-loading images (#12)
+- Chapter navigation scrollbar ([#1])
+- Stale runtime files being served during dev ([#7])
+- Pagination crash on cold load with slow-loading images ([#12])
 - Empty directories left behind in builds
 - Book-delete dialog showing the previous book's typed title
-- Blank lines at the top of a chapter not persisting on save (#11)
-- Same blank-line loss when renaming or reordering chapters (#13)
+- Blank lines at the top of a chapter not persisting on save ([#11])
+- Same blank-line loss when renaming or reordering chapters ([#13])
 - Frontmatter separator shown as editable body text
 - Frontmatter parsing breaking on hand-edited chapter files
 - Stale title flash on rename commit
@@ -137,3 +137,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.2.1]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.2.1
 [0.2.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.2.0
 [0.1.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.1.0
+[#1]: https://github.com/meowpow-png/shelfmade/issues/1
+[#6]: https://github.com/meowpow-png/shelfmade/issues/6
+[#7]: https://github.com/meowpow-png/shelfmade/issues/7
+[#8]: https://github.com/meowpow-png/shelfmade/issues/8
+[#9]: https://github.com/meowpow-png/shelfmade/issues/9
+[#10]: https://github.com/meowpow-png/shelfmade/issues/10
+[#11]: https://github.com/meowpow-png/shelfmade/issues/11
+[#12]: https://github.com/meowpow-png/shelfmade/issues/12
+[#13]: https://github.com/meowpow-png/shelfmade/issues/13
+[#15]: https://github.com/meowpow-png/shelfmade/issues/15
+[#16]: https://github.com/meowpow-png/shelfmade/issues/16
+[#20]: https://github.com/meowpow-png/shelfmade/issues/20
+[#21]: https://github.com/meowpow-png/shelfmade/issues/21
+[#22]: https://github.com/meowpow-png/shelfmade/issues/22
+[#23]: https://github.com/meowpow-png/shelfmade/issues/23
+[#24]: https://github.com/meowpow-png/shelfmade/issues/24
+[#25]: https://github.com/meowpow-png/shelfmade/issues/25
+[#26]: https://github.com/meowpow-png/shelfmade/issues/26
