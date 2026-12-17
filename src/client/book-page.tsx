@@ -284,7 +284,6 @@ function scheduleMount(container: HTMLElement) {
 let computeFramePromise: Promise<HTMLIFrameElement> | undefined
 let displayFramePromise: Promise<HTMLIFrameElement> | undefined
 let stylesheetsPromise: Promise<unknown[]> | undefined
-let previewer: Previewer | undefined
 let displayStyles: HTMLStyleElement[] | undefined
 
 interface QueuedMount {
@@ -335,6 +334,7 @@ interface ChapterCacheEntry {
   pages: HTMLElement
   displayStyles: HTMLStyleElement[]
   pageCount: number
+  previewer: Previewer
 }
 
 // Fallback cache for when there's no import.meta.hot
@@ -385,8 +385,12 @@ function cacheChapterPagination(
   pages: HTMLElement,
   displayStyles: HTMLStyleElement[],
   pageCount: number,
+  previewer: Previewer,
 ) {
-  getPaginationCache().set(slug, { pages, displayStyles, pageCount })
+  const cache = getPaginationCache()
+  // Safe to destroy only now: this slug's own prior entry is being replaced, so nothing else holds its pages
+  cache.get(slug)?.previewer.chunker.removePages()
+  cache.set(slug, { pages, displayStyles, pageCount, previewer })
   const resolved = computeWin.getComputedStyle(pages).counterReset
   pages.style.setProperty('counter-reset', withPageOffset(resolved, computeChapterOffset(slug)))
   notifyChapterRepaginated(slug)
@@ -452,11 +456,9 @@ async function resetComputeFrame(container: HTMLElement) {
   if (hot) {
     hot.data.computeFramePromise = undefined
     hot.data.stylesheetsPromise = undefined
-    hot.data.previewer = undefined
   } else {
     computeFramePromise = undefined
     stylesheetsPromise = undefined
-    previewer = undefined
   }
   getPaginationCache().clear()
 }
@@ -541,7 +543,14 @@ async function paginateChapterIntoCache(
   }
 
   const displayStyles = newPreviewer.polisher.inserted
-  cacheChapterPagination(computeWin, slug, pages, displayStyles, newPreviewer.chunker.pages.length)
+  cacheChapterPagination(
+    computeWin,
+    slug,
+    pages,
+    displayStyles,
+    newPreviewer.chunker.pages.length,
+    newPreviewer,
+  )
 
   // Silences each page's resize observer without removing its element, which removePages() would do and gut the cache
   newPreviewer.chunker.pages.forEach((page) => page.removeListeners())
@@ -754,21 +763,14 @@ async function repaginate(
   await newPreviewer.preview(previewContent, activeStylesheets, renderTarget)
   debug('pagination %dms', performance.now() - paginationStart)
 
-  // Compute frame is always hidden, so cleaning up its own previous pass never flickers
-  const oldPreviewer: Previewer | undefined = hot ? hot.data.previewer : previewer
-  oldPreviewer?.chunker.removePages()
-  oldPreviewer?.polisher.inserted.forEach((style) => style.remove())
-  if (hot) {
-    hot.data.previewer = newPreviewer
-  } else {
-    previewer = newPreviewer
-  }
-
   const pages = renderTarget.firstElementChild as HTMLElement | null
   if (!pages) {
     renderTarget.remove()
     return
   }
+
+  // A whole-book pass with no chapter selected yet owns no cache slot, so it needs its own cleanup path
+  const cached = Boolean(effectiveSlug && chapterSection)
 
   // Overwrites only this slug's entry, so an edit can't leave any other chapter's cache stale
   if (effectiveSlug && chapterSection) {
@@ -778,16 +780,26 @@ async function repaginate(
       pages,
       newPreviewer.polisher.inserted,
       newPreviewer.chunker.pages.length,
+      newPreviewer,
     )
     // This chapter's own page count may have just changed, shifting every later chapter's start page
     propagateAllOffsets()
+
+    // Silences this pass's own resize observer without removing its element, which removePages() would do and gut the cache
+    newPreviewer.chunker.pages.forEach((page) => page.removeListeners())
   }
 
   renderTarget.remove()
   // A push for a chapter the user has since switched away from updates the cache only, never the display
-  if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
+  const displayed = effectiveSlug === selectedSlug && claimDisplayApplication(sequence)
+  if (displayed) {
     swapIntoDisplay(displayDoc, pages, newPreviewer.polisher.inserted)
+  } else if (!cached) {
+    // Neither cached nor displayed: nothing references these pages, so they're safe to fully destroy
+    newPreviewer.chunker.removePages()
   }
+  // Detached now rather than deferred, so the compute frame's <head> never accumulates a superseded pass's styles
+  newPreviewer.polisher.inserted.forEach((style) => style.remove())
   debug('repaginate-total %dms', performance.now() - repaginateStart)
 }
 
