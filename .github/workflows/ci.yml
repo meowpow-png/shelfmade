@@ -86,12 +86,16 @@ jobs:
               - '.github/**'
 
   test:
-    name: Test
+    name: Test (${{ matrix.browser }})
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
     env:
-      PLAYWRIGHT_BROWSERS: chromium firefox
+      PLAYWRIGHT_BROWSERS: ${{ matrix.browser }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -99,7 +103,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.22.2
           cache: npm
 
       - name: Enable Corepack
@@ -138,7 +142,10 @@ jobs:
       - name: Run tests
         id: test
         continue-on-error: true
-        run: npm test
+        run: >
+          npm test -- --project=${{ matrix.browser }}-pagination
+          --project=${{ matrix.browser }}-integration
+          ${{ matrix.browser == 'chromium' && '--project=unit --project=build --no-deps' || '' }}
 
       - name: Smoke test sample book
         id: smoke
@@ -151,7 +158,7 @@ jobs:
         if: steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.browser }}
           path: |
             playwright-report/
             test-results/
@@ -187,7 +194,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.22.2
           cache: npm
 
       - name: Enable Corepack
@@ -223,6 +230,14 @@ jobs:
         continue-on-error: true
         run: npm run knip
 
+      - name: Install sample book dependencies
+        run: npm run example:install
+
+      - name: Run example book type checking
+        id: typecheck_examples
+        continue-on-error: true
+        run: npm run typecheck:examples
+
       - name: Write job summary
         if: always()
         env:
@@ -231,6 +246,7 @@ jobs:
           TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           KNIP_OUTCOME: ${{ steps.knip.outcome }}
+          TYPECHECK_EXAMPLES_OUTCOME: ${{ steps.typecheck_examples.outcome }}
         run: sh .github/scripts/render-quality-summary.sh >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report check results
@@ -242,6 +258,7 @@ jobs:
             "${{ steps.typecheck.outcome }}"
             "${{ steps.build.outcome }}"
             "${{ steps.knip.outcome }}"
+            "${{ steps.typecheck_examples.outcome }}"
           )
           for outcome in "${outcomes[@]}"; do
             [ "$outcome" = "success" ] || exit 1

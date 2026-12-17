@@ -1,4 +1,11 @@
+import { resolve } from 'node:path'
+
+import { linkedStylesheets } from '@/engine/assets'
 import { type PageSize } from '@/engine/page-format'
+import { PACKAGE_ROOT } from '@/package-root'
+
+// Mirrors index.html's own <link> tags, so a chrome CSS change there doesn't drift from here
+const INDEX_CHROME_CSS = linkedStylesheets(resolve(PACKAGE_ROOT, 'src/client/index.html'))
 
 interface DocumentOptions {
   title: string
@@ -78,10 +85,7 @@ export function renderIndex(body: string) {
   <head>
     <meta charset="UTF-8" />
     <title>Books</title>
-    <link rel="stylesheet" href="shelfmade/tokens.css" />
-    <link rel="stylesheet" href="shelfmade/fonts.css" />
-    <link rel="stylesheet" href="shelfmade/topbar.css" />
-    <link rel="stylesheet" href="shelfmade/index.css" />
+${INDEX_CHROME_CSS.map((file) => `    <link rel="stylesheet" href="shelfmade/${file}" />`).join('\n')}
   </head>
   <body>
     ${renderTopbar([{ label: 'Books' }])}

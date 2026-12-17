@@ -1,3 +1,12 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - debounce
+  - race
+  - performance
+---
+
 # Note: Preview remount debounce dead end
 
 ## Context

@@ -1,3 +1,11 @@
+---
+area: dev-server
+tags:
+  - vite
+  - glob
+  - hmr
+---
+
 # Note: Vite eager glob requires static literal paths
 
 ## Context

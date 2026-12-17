@@ -2,6 +2,7 @@
   function cloneBreakToken(breakToken, node, offset) {
     return Object.assign(Object.create(Object.getPrototypeOf(breakToken)), { node, offset })
   }
+
   // Pushes the break to the very start of an element,
   // deferring all of it and anything after it already
   // pending on the current page to the next page

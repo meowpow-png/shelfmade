@@ -1,3 +1,13 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - iframe
+  - remount
+  - client
+  - raf
+---
+
 # Note: Pagedjs style injection remount flicker
 
 ## Context

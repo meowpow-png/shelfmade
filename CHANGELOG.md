@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Added
+
+- `shelfmade serve` to run the editor from a pre-built bundle (#25)
+
+### Changed
+
+- Raised minimum supported Node version to 22.22.2
+
+### Fixed
+
+- Rapid book renames could revert to an older title (#16)
+- Component CSS broke build and PDF export (#15)
+- Live preview ignored book and component CSS changes (#9)
+- CSS live reload stopped working after a chapter edit (#20)
+- Editor chrome CSS edits forced a full page reload (#21)
+- Editor chrome layout shifted on load (#22)
+- Index page content shifted from a font swap (#23)
+- Reselecting an externally edited chapter showed stale content (#24)
+- Preview went blank when switching back to a previously-edited chapter (#26)
+
+### Security
+
+- Updated `cross-spawn` to fix a vulnerability
+- Updated `minimatch` to fix a vulnerability
+- Updated `toml` to fix a prototype pollution vulnerability
+- Updated `katex` to fix a prototype pollution vulnerability
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
@@ -100,7 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support for multiple books and stylesheets in one project
 - MIT licence
 
-[Unreleased]: https://github.com/meowpow-png/shelfmade/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/meowpow-png/shelfmade/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.5.0
 [0.4.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.4.0
 [0.3.0]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.3.0
 [0.2.1]: https://github.com/meowpow-png/shelfmade/releases/tag/v0.2.1

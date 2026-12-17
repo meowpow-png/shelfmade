@@ -32,3 +32,12 @@ File naming: zero-padded sequence number + kebab-case title, e.g. `001-paginatio
 - Put before/after snippets in a fenced code block, not described in prose
 - Prose explains the idea; the code block carries the specifics
 - A short code block with no surrounding prose is fine when it speaks for itself
+
+## Review
+
+After drafting a note, remind the user to review it against this checklist before calling it done:
+
+- Completeness: does it cover everything that was agreed on
+- Accuracy: does every claim trace back to what actually happened, not invented
+- Formatting: no walls of text, bullets only where they earn their place
+- Duplication: no redundant sentences or restated points, with no information lost

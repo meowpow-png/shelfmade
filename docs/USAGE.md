@@ -2,11 +2,12 @@
 
 Shelfmade turns books built from React components and MDX content into paginated, print-ready output. It runs inside a book project, installed as a dev dependency.
 
-There are four commands:
+The commands:
 
 - `init` — create a book project
 - `dev` — preview the books with live reload
 - `build` — render each book to HTML
+- `serve` — serve each book's rendered HTML, with no live reload
 - `pdf` — print each book to PDF
 
 Apart from `init`, every command operates on every book in the project in one go, writing separate output files per book.
@@ -57,7 +58,15 @@ npx shelfmade dev
 
 Builds every book, serves them at `http://localhost:8080` and rebuilds whenever a file in the book project changes; open pages reload by themselves. Use `--port <n>` for another port. If a change breaks the build, the error is printed and the browser keeps the last good version until the next save fixes it.
 
-A two-pane editor will replace this preview: content and design on the left, a live preview on the right, switching between a fast draft view that follows your typing and an exact paged view that matches print output.
+Each book opens in a two-pane editor: chapter content on the left, a live preview on the right that repaginates as you type.
+
+## Production serving
+
+```sh
+npx shelfmade serve
+```
+
+Serves every book's editor chrome from a pre-built bundle shipped with the installed package, at `http://localhost:8080`. Use `--port <n>` for another port. A chapter edit, including one made outside the editor, updates the open preview on its own. A CSS, layout, or config change takes effect on the next page reload.
 
 ## Rendering to HTML
 

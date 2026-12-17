@@ -1,3 +1,12 @@
+---
+area: dev-server
+tags:
+  - runtime
+  - watcher
+  - hmr
+  - staleness
+---
+
 # Note: Dev runtime asset watcher
 
 ## Context

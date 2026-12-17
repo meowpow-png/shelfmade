@@ -1,3 +1,13 @@
+---
+area: chapters
+tags:
+  - vite
+  - hmr
+  - watcher
+  - playwright
+  - flakiness
+---
+
 # Note: Chapter-delete dev server connection hang
 
 ## Context

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build, type Loader, type Plugin } from 'esbuild'
@@ -6,7 +6,7 @@ import { build, type Loader, type Plugin } from 'esbuild'
 import { type BookConfig, type ShelfmadeConfig } from '@/config/types'
 
 export const CONFIG_FILE = 'shelfmade.config.ts'
-export const BOOK_CONFIG_FILE = 'book.config.ts'
+const BOOK_CONFIG_FILE = 'book.config.ts'
 
 // Imports of these always resolve to Shelfmade's own copies, so a book project
 // renders with exactly one React no matter how Shelfmade is installed
@@ -27,7 +27,39 @@ export interface LoadedConfig {
   config: ShelfmadeConfig
   // Every local file the config imports, for watching
   dependencies: string[]
+  // Stylesheets imported by the config's components, for the caller to ship
+  css: string[]
 }
+
+export interface LoadedBookConfig {
+  config: BookConfig
+  // Stylesheets imported by the book's components, for the caller to ship
+  css: string[]
+}
+
+interface CacheEntry<T> {
+  result: T
+  // Snapshotted when the entry was built
+  mtimes: Map<string, number>
+}
+
+// Also counts a vanished dependency file as changed
+function depsChanged(mtimes: Map<string, number>): boolean {
+  for (const [path, mtime] of mtimes) {
+    try {
+      if (statSync(path).mtimeMs !== mtime) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+function snapshotMtimes(paths: string[]): Map<string, number> {
+  return new Map(paths.map((path) => [path, statSync(path).mtimeMs]))
+}
+
+const configCache = new Map<string, CacheEntry<LoadedConfig>>()
 
 export async function loadConfig(root: string): Promise<LoadedConfig> {
   const configPath = resolve(root, CONFIG_FILE)
@@ -36,25 +68,36 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
     throw new Error(`No ${CONFIG_FILE} found in ${root}`)
   }
 
+  const cached = configCache.get(configPath)
+  if (cached && !depsChanged(cached.mtimes)) return cached.result
+
   const result = await bundleModule(root, configPath)
   const config = importBundle(root, result.text)
   if (typeof config !== 'object' || config === null) {
     throw new Error(`${CONFIG_FILE} must export default defineConfig({ … })`)
   }
 
-  return {
-    config: config as ShelfmadeConfig,
-    dependencies: Object.keys(result.inputs).map((input) => resolve(root, input)),
-  }
+  const dependencies = result.inputs.map((input) => resolve(root, input))
+  const loaded: LoadedConfig = { config: config as ShelfmadeConfig, dependencies, css: result.css }
+  configCache.set(configPath, { result: loaded, mtimes: snapshotMtimes(dependencies) })
+  return loaded
 }
 
+const bookConfigCache = new Map<string, CacheEntry<LoadedBookConfig>>()
+
 // A missing book.config.ts is fine; a missing root config is not
-export async function loadBookConfig(root: string, dir: string): Promise<BookConfig | undefined> {
+export async function loadBookConfig(
+  root: string,
+  dir: string,
+): Promise<LoadedBookConfig | undefined> {
   const configPath = join(dir, BOOK_CONFIG_FILE)
 
   if (!existsSync(configPath)) {
     return undefined
   }
+
+  const cached = bookConfigCache.get(configPath)
+  if (cached && !depsChanged(cached.mtimes)) return cached.result
 
   const result = await bundleModule(root, configPath)
   const config = importBundle(root, result.text)
@@ -62,13 +105,18 @@ export async function loadBookConfig(root: string, dir: string): Promise<BookCon
     throw new Error(`${BOOK_CONFIG_FILE} must export default defineBookConfig({ … })`)
   }
 
-  return config as BookConfig
+  const dependencies = result.inputs.map((input) => resolve(root, input))
+  const loaded: LoadedBookConfig = { config: config as BookConfig, css: result.css }
+  bookConfigCache.set(configPath, { result: loaded, mtimes: snapshotMtimes(dependencies) })
+  return loaded
 }
 
 async function bundleModule(
   root: string,
   entryPath: string,
-): Promise<{ text: string; inputs: string[] }> {
+): Promise<{ text: string; inputs: string[]; css: string[] }> {
+  const css: string[] = []
+
   const result = await build({
     absWorkingDir: root,
     entryPoints: [entryPath],
@@ -88,7 +136,7 @@ async function bundleModule(
       __dirname: '__shelfmade_dirname',
       __filename: '__shelfmade_filename',
     },
-    plugins: [sharedPackages(), rejectCss(), originalPaths()],
+    plugins: [sharedPackages(), collectCss(css), originalPaths()],
   })
 
   const [output] = result.outputFiles
@@ -96,7 +144,12 @@ async function bundleModule(
     throw new Error(`Bundling ${entryPath} produced no output`)
   }
 
-  return { text: output.text, inputs: Object.keys(result.metafile.inputs) }
+  // shelfmade-css:<path> keys aren't real file paths; drop them, css above already tracks them
+  const inputs = Object.keys(result.metafile.inputs).filter(
+    (input) => !input.startsWith('shelfmade-css:'),
+  )
+
+  return { text: output.text, inputs, css }
 }
 
 // The bundle is written inside the project's node_modules so the imports left
@@ -131,17 +184,19 @@ function sharedPackages(): Plugin {
   }
 }
 
-function rejectCss(): Plugin {
+// esbuild can't bundle CSS into JS, so record paths here instead of erroring
+function collectCss(css: string[]): Plugin {
   return {
-    name: 'shelfmade-reject-css',
+    name: 'shelfmade-collect-css',
     setup(build) {
-      build.onResolve({ filter: /\.css$/ }, () => ({
-        errors: [
-          {
-            text: 'CSS imports are not supported yet; put stylesheets in the book directory instead',
-          },
-        ],
+      build.onResolve({ filter: /\.css$/ }, (args) => ({
+        path: resolve(args.resolveDir, args.path),
+        namespace: 'shelfmade-css',
       }))
+      build.onLoad({ filter: /\.css$/, namespace: 'shelfmade-css' }, (args) => {
+        if (!css.includes(args.path)) css.push(args.path)
+        return { contents: '', loader: 'empty' }
+      })
     },
   }
 }

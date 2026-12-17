@@ -1,3 +1,12 @@
+---
+area: tests
+tags:
+  - playwright
+  - flakiness
+  - contention
+  - ci
+---
+
 # Note: Playwright cross-worker contention flakiness
 
 ## Context

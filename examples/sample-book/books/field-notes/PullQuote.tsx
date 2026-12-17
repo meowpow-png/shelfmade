@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react'
 
+import './pull-quote.css'
+
 interface PullQuoteProps {
   children: ReactNode
   source?: string

@@ -3,6 +3,8 @@ name: issues
 description: Creates a GitHub issue in this repo. Use when the user asks to file a bug report, open an issue, or create a GitHub issue for something found in this project.
 ---
 
+Read `docs/ISSUES.md` alongside this skill; it defines the labels referenced below.
+
 ## Auth
 
 - Requires `GITHUB_TOKEN` in the environment (fine-grained PAT, scoped to this repo, `Contents: write` + `Issues: write`)
@@ -19,6 +21,7 @@ Accept: application/vnd.github+json
 
 - Get `{owner}/{repo}` from `git remote get-url origin`
 - Set `type: "Bug"` explicitly in the payload (this repo has issue types enabled; don't use `labels` for this)
+- Decide the label and include it in the same payload's `labels` array; don't post first and label after
 
 Notes:
 
@@ -64,8 +67,8 @@ Read `.github/ISSUE_TEMPLATE/bug_report.yml`. Mirror its fields as `##` headers 
 ## Before posting
 
 - Propose a title, don't assume it's final
-- Show the full title and body to the user
-- Get explicit go-ahead on both
+- Show the full title and body, plus the proposed label(s), to the user
+- Get explicit go-ahead on all of it
 - Don't POST until confirmed
 
 ## Known false alarm

@@ -1,4 +1,4 @@
-import { expect, test, type PaginateFixture } from './test'
+import { expect, type PaginateFixture, test } from './test'
 
 async function expectLines4and5SplitAcrossPages(
   paginateFixture: PaginateFixture,

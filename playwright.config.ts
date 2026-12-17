@@ -1,18 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const bookIntegrationTests = [
-  /tests\/books\/book-order-reorder\.spec\.ts/,
-  /tests\/books\/book-order-concurrent-write\.spec\.ts/,
-  /tests\/books\/book-chapter-create\.spec\.ts/,
-  /tests\/books\/book-chapter-delete\.spec\.ts/,
-  /tests\/books\/book-chapter-rename\.spec\.ts/,
-  /tests\/books\/book-chapter-preview\.spec\.ts/,
-  /tests\/books\/book-create\.spec\.ts/,
-  /tests\/books\/book-delete\.spec\.ts/,
-  /tests\/books\/book-empty-state\.spec\.ts/,
-  /tests\/books\/book-rename\.spec\.ts/,
-  /tests\/editor\/.*\.spec\.ts/,
-]
+const unitTests = [/tests\/unit\/.*\.spec\.ts/]
+
+const paginationTests = [/tests\/pagination\/.*\.spec\.ts/]
+
+const integrationTests = [/tests\/integration\/.*\.spec\.ts/]
+
+const buildTests = [/tests\/build\/.*\.spec\.ts/]
 
 export default defineConfig({
   testDir: './tests',
@@ -28,8 +22,12 @@ export default defineConfig({
   // Match the Chromium-based PDF rendering environment.
   projects: [
     {
-      name: 'chromium',
-      testIgnore: bookIntegrationTests,
+      name: 'unit',
+      testMatch: unitTests,
+    },
+    {
+      name: 'chromium-pagination',
+      testMatch: paginationTests,
       use: {
         ...devices['Desktop Chrome'],
         // The Docker image installs full Chromium rather than the headless shell.
@@ -39,13 +37,13 @@ export default defineConfig({
       },
     },
     {
-      name: 'firefox',
-      testIgnore: bookIntegrationTests,
+      name: 'firefox-pagination',
+      testMatch: paginationTests,
       use: devices['Desktop Firefox'],
     },
     {
-      name: 'chromium-book-integration',
-      testMatch: bookIntegrationTests,
+      name: 'chromium-integration',
+      testMatch: integrationTests,
       workers: 1,
       use: {
         ...devices['Desktop Chrome'],
@@ -54,10 +52,20 @@ export default defineConfig({
       },
     },
     {
-      name: 'firefox-book-integration',
-      testMatch: bookIntegrationTests,
+      name: 'firefox-integration',
+      testMatch: integrationTests,
       workers: 1,
+      dependencies: process.env.CI ? [] : ['chromium-integration'],
       use: devices['Desktop Firefox'],
+    },
+    {
+      name: 'build-setup',
+      testMatch: [/tests\/build\/build\.setup\.ts/],
+    },
+    {
+      name: 'build',
+      testMatch: buildTests,
+      dependencies: ['build-setup'],
     },
   ],
 })

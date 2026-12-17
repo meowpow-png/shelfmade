@@ -2,13 +2,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, join, relative, sep } from 'node:path'
 
 import { displayPath } from '@/cli/display-path'
+import { PACKAGE_ROOT } from '@/package-root'
 
-// dist/cli/init.js sits two levels below the package root
-const PACKAGE_ROOT = join(__dirname, '../..')
 const TEMPLATE_DIR = join(PACKAGE_ROOT, 'template')
 
 // npm leaves .gitignore files out of published packages,
-// so the template stores it under another name.
+// so the template stores it under another name
 const RENAMES: Record<string, string> = { gitignore: '.gitignore' }
 
 interface PackageJson {
@@ -53,13 +52,22 @@ export function init(root: string, link: boolean) {
 }
 
 function templateFiles() {
-  return readdirSync(TEMPLATE_DIR, { recursive: true, encoding: 'utf-8' })
+  if (!existsSync(TEMPLATE_DIR)) {
+    throw new Error(
+      `Template directory not found at ${TEMPLATE_DIR}. This shelfmade install may be corrupted; try reinstalling.`,
+    )
+  }
+
+  return readdirSync(TEMPLATE_DIR, {
+    recursive: true,
+    encoding: 'utf-8',
+  })
     .filter((file) => statSync(join(TEMPLATE_DIR, file)).isFile())
     .sort()
 }
 
 // The template's books/book directory becomes
-// books/<slug>, where the config looks for the book by default.
+// books/<slug>, where the config looks for the book by default
 function rename(file: string, slug: string) {
   const name = basename(file)
   const dir = dirname(file).split(sep)
@@ -70,7 +78,7 @@ function rename(file: string, slug: string) {
 }
 
 function fill(text: string, values: Record<string, string>) {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match)
+  return text.replace(/{{(\w+)}}/g, (match, key: string) => values[key] ?? match)
 }
 
 // Relative, so the link survives moving both folders, unless the absolute path is shorter

@@ -1,8 +1,6 @@
 import { expect, test } from './test'
 
-// MinWidowLines relies on measureBreak's linesBefore count. A severely
-// truncated render clone can make it look like there isn't enough content
-// to evaluate, leaving a genuine widow unprotected.
+// A severely truncated render clone can starve measureBreak's linesBefore count, leaving a genuine widow unprotected
 test('MinWidowLines still defers a genuine widow when handed a render clone with no lines rendered yet', async ({
   page,
   openFixture,
@@ -10,9 +8,7 @@ test('MinWidowLines still defers a genuine widow when handed a render clone with
   await openFixture('min-widow-lines-clone.html')
 
   const result = await page.evaluate(() => {
-    // Source paragraph, connected as it is while paged.js lays it out, with
-    // 3 deterministic lines via <br>. linesBefore=2, linesAfter=1 once
-    // broken at the start of P3: a genuine single-line widow.
+    // 3 lines via <br>; breaking at P3 gives linesBefore=2, linesAfter=1, a genuine single-line widow
     const paragraph = document.createElement('p')
     paragraph.dataset.ref = 'test-ref'
     for (const [index, text] of ['P1', 'P2', 'P3'].entries()) {
@@ -21,9 +17,7 @@ test('MinWidowLines still defers a genuine widow when handed a render clone with
     }
     document.body.append(paragraph)
 
-    // paged.js's in-progress render clone, with nothing rendered for this
-    // paragraph yet. Shares the source's data-ref so renderedParagraphFor
-    // matches it.
+    // paged.js's in-progress clone, nothing rendered yet; shares data-ref so renderedParagraphFor matches
     const rendered = document.createElement('div')
     const clone = document.createElement('p')
     clone.dataset.ref = 'test-ref'
@@ -56,8 +50,7 @@ test('MinWidowLines still defers a genuine widow when handed a render clone with
   expect(result.cloneRemovedAfterApply).toBe(true)
 })
 
-// A break that already satisfies the widow rule must stay a no-op, even
-// when the render clone hasn't rendered anything for this paragraph yet.
+// A break that already satisfies the widow rule must stay a no-op even with nothing rendered yet for this paragraph
 test('MinWidowLines leaves a break alone when the widow rule is already satisfied, even with a truncated render clone', async ({
   page,
   openFixture,
@@ -65,9 +58,7 @@ test('MinWidowLines leaves a break alone when the widow rule is already satisfie
   await openFixture('min-widow-lines-clone.html')
 
   const result = await page.evaluate(() => {
-    // Source paragraph, connected, with 4 deterministic lines via <br>.
-    // linesBefore=2, linesAfter=2 once broken at the start of P3, already
-    // satisfying the rule (>= 2 lines after the break).
+    // 4 lines via <br>; breaking at P3 gives linesBefore=2, linesAfter=2, already satisfying the rule
     const paragraph = document.createElement('p')
     paragraph.dataset.ref = 'test-ref'
     for (const [index, text] of ['P1', 'P2', 'P3', 'P4'].entries()) {
@@ -76,9 +67,7 @@ test('MinWidowLines leaves a break alone when the widow rule is already satisfie
     }
     document.body.append(paragraph)
 
-    // paged.js's in-progress render clone, with nothing rendered for this
-    // paragraph yet. Shares the source's data-ref so renderedParagraphFor
-    // matches it.
+    // paged.js's in-progress clone, nothing rendered yet; shares data-ref so renderedParagraphFor matches
     const rendered = document.createElement('div')
     const clone = document.createElement('p')
     clone.dataset.ref = 'test-ref'

@@ -1,3 +1,13 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - dev-mode
+  - remount
+  - client
+  - hmr
+---
+
 # Note: Dev-preview truncation from a hidden staging container leak
 
 ## Context

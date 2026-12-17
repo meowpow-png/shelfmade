@@ -1,6 +1,6 @@
 {
   "name": "shelfmade",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A CLI for turning MDX content and reusable components into print-ready books.",
   "license": "MIT",
   "author": {
@@ -14,8 +14,7 @@
     "pdf",
     "mdx",
     "react",
-    "pagination",
-    "ai"
+    "pagination"
   ],
   "homepage": "https://github.com/meowpow-png/shelfmade#readme",
   "bugs": "https://github.com/meowpow-png/shelfmade/issues",
@@ -44,23 +43,33 @@
     "template"
   ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.2"
   },
-  "packageManager": "npm@10.9.8",
+  "packageManager": "npm@12.2.3",
   "scripts": {
     "prepare": "lefthook install",
-    "clean": "rm -rf node_modules dist",
-    "build": "tsc && tsc-alias && cp -r src/runtime dist/ && cp -r src/assets dist/",
-    "watch:runtime": "chokidar \"src/runtime/**\" \"src/assets/**\" -c \"scripts/copy-runtime-asset.sh {event} {path}\"",
+    "setup": "npm install && npm run example:install",
+    "clean": "rm -rf node_modules dist src/generated && npm run clean:test && npm run clean:examples",
+    "clean:test": "rm -rf tests/.sandboxes test-results playwright-report",
+    "clean:examples": "rm -rf examples/sample-book/node_modules examples/sample-book/dist",
+    "build": "npm run icons:generate && tsc && tsc-alias && cp -r src/runtime dist/ && cp -r src/assets dist/ && npm run build:chrome",
+    "build:chrome": "vite build --config vite.config.chrome.mts",
     "prepack": "rm -rf dist && npm run build",
     "test": "playwright test",
+    "test:unit": "playwright test --project=unit",
+    "test:pagination": "playwright test --project=chromium-pagination --project=firefox-pagination",
+    "test:integration": "playwright test --project=chromium-integration --project=firefox-integration",
+    "test:build": "playwright test --project=build",
     "example:install": "npm install --prefix examples/sample-book --no-audit --no-fund --ignore-scripts --silent",
     "example:build": "npm run build && node bin/shelfmade.mjs build --root examples/sample-book",
-    "example:dev": "node bin/shelfmade.mjs dev --root examples/sample-book",
-    "dev": "npm run example:install && npm run build && run-p watch:runtime example:dev",
+    "example:dev": "npm run icons:generate && node bin/shelfmade.mjs dev --root examples/sample-book",
+    "dev": "npm run example:install && npm run example:dev",
+    "example:serve": "npm run build && node bin/shelfmade.mjs serve --root examples/sample-book",
+    "serve": "npm run example:install && npm run example:serve",
     "example:pdf": "npm run build && node bin/shelfmade.mjs pdf --root examples/sample-book",
     "bench:generate": "node scripts/generate-bench-book.mts",
-    "bench:dev": "node bin/shelfmade.mjs dev --root scripts/.bench",
+    "icons:generate": "node scripts/generate-icon-components.mts",
+    "bench:dev": "npm run icons:generate && node bin/shelfmade.mjs dev --root scripts/.bench",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:eslint": "eslint .",
@@ -69,9 +78,10 @@
     "lint:fix:eslint": "eslint . --fix",
     "lint:fix:stylelint": "stylelint \"**/*.css\" --allow-empty-input --fix",
     "lint:fix": "run-s --continue-on-error lint:fix:eslint lint:fix:stylelint",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p tests",
+    "typecheck": "npm run icons:generate && tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p tests && tsc --noEmit -p scripts",
+    "typecheck:examples": "tsc --noEmit -p examples/sample-book",
     "knip": "knip",
-    "qualitycheck": "run-s --continue-on-error format:check lint typecheck build knip"
+    "qualitycheck": "run-s --continue-on-error format:check lint typecheck build knip typecheck:examples"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
@@ -83,7 +93,9 @@
     "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/rollup": "^3.1.1",
     "@types/mdx": "^2.0.14",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "chokidar": "^6.0.1",
     "debug": "^4.4.3",
     "esbuild": "^0.28.2",
     "pagedjs": "0.4.3",
@@ -92,18 +104,18 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "remark-frontmatter": "^5.0.0",
-    "remark-mdx-frontmatter": "^5.2.0",
-    "vite": "^8.3.8"
+    "remark-mdx-frontmatter": "^6.0.0",
+    "vite": "^8.3.8",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@eslint/markdown": "^8.0.3",
+    "@eslint/markdown": "^7.5.1",
     "@playwright/test": "^1.65.1",
     "@types/debug": "^4.1.13",
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
-    "chokidar-cli": "^3.0.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
@@ -118,5 +130,11 @@
     "tsc-alias": "^1.9.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.65.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "lefthook@2.2.2": true,
+    "core-js": false,
+    "es5-ext": false
   }
 }

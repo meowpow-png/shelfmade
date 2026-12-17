@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getChaptersStore } from '@/client/chapters-store'
 import { ChapterDeleteDialog } from '@/client/ChapterDeleteDialog'
 import { ChapterRowMenu } from '@/client/ChapterRowMenu'
-import { discardEditorView, type EditorChapter } from '@/client/Editor'
+import { discardEditorView, type EditorChapter } from '@/client/editor-session'
 import { getNavCollapsedStore } from '@/client/nav-collapsed-store'
 import { getSelectedChapterStore } from '@/client/selected-chapter-store'
 
@@ -91,6 +91,7 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
     const previousTitle = chapters.find((chapter) => chapter.slug === chapterSlug)?.title
 
     // Optimistic: avoids a flash of the old title while the request is in flight
+    // Shares the request's sequence, guarding against a concurrent reorder/create/delete
     const sequence = chaptersStore.reserveSequence()
     chaptersStore.set(
       chapters.map((chapter) =>

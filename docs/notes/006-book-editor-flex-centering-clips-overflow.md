@@ -1,3 +1,12 @@
+---
+area: editor-ui
+tags:
+  - css
+  - flexbox
+  - layout
+  - client
+---
+
 # Note: Flex centering clips overflowing preview content
 
 ## Context

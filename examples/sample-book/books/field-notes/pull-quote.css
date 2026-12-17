@@ -1,0 +1,19 @@
+.pull-quote {
+  margin: 14pt 0;
+  padding: 0 8mm;
+  break-inside: avoid;
+}
+
+.pull-quote-text {
+  margin: 0;
+  font-size: 14pt;
+  line-height: 19pt;
+  font-style: italic;
+  color: var(--color-accent);
+}
+
+.pull-quote-source {
+  margin-top: 6pt;
+  font-size: 9pt;
+  color: var(--color-muted);
+}

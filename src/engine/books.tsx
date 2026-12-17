@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import {
   existsSync,
   mkdirSync,
@@ -7,26 +8,23 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-
-import { type ViteDevServer } from 'vite'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import { evaluateMdx, pruneMdxCache, readMdx } from '@/engine/mdx'
 import { resolvePageSize } from '@/engine/page-format'
-import { type Book } from '@/engine/render'
+import { type Book, mergeComponentCss } from '@/engine/render'
 import {
-  loadBookConfig as loadBookConfigEsbuild,
-  loadBookConfigViaVite,
-  loadConfigViaVite,
-  type BookConfig,
   type Chapter,
   type Components,
   type LayoutProps,
+  loadBookConfig as loadBookConfigEsbuild,
+  loadConfig,
+  type LoadedBookConfig,
   type PageFormat,
   type ShelfmadeConfig,
 } from '@/config'
 
-export type BookConfigLoader = (dir: string) => Promise<BookConfig | undefined>
+export type BookConfigLoader = (dir: string) => Promise<LoadedBookConfig | undefined>
 
 // Substitutes one chapter's compiled content with content that hasn't been written to disk yet
 export interface ChapterOverride {
@@ -53,18 +51,16 @@ export function writeBookData(dir: string, data: BookData): void {
   writeFileSync(join(dir, BOOK_DATA_FILE), `${JSON.stringify(data, null, 2)}\n`)
 }
 
-// Mirrors resolveBooks, but loads the config through Vite's SSR module graph
-// so component imports participate in Vite's live resolution and invalidation.
-export async function resolveBooksViaVite(
-  server: ViteDevServer,
+// Mirrors resolveBooks, but backfills order/book-data like the dev-server editor needs
+export async function resolveBooksForServer(
   root: string,
   chapterOverride?: ChapterOverride,
 ): Promise<Book[]> {
-  const config = await loadConfigViaVite(server, root)
+  const { config, css } = await loadConfig(root)
   return resolveBooks(config, root, {
     backfillOrder: true,
     backfillBookData: true,
-    loadBookConfig: (dir) => loadBookConfigViaVite(server, dir),
+    rootCss: css,
     chapterOverride,
   })
 }
@@ -77,11 +73,14 @@ export async function resolveBooks(
     backfillOrder = false,
     backfillBookData = false,
     loadBookConfig = (dir) => loadBookConfigEsbuild(root, dir),
+    rootCss = [],
     chapterOverride,
   }: {
     backfillOrder?: boolean
     backfillBookData?: boolean
     loadBookConfig?: BookConfigLoader
+    // CSS imported by the root config's shared components, applied to every book
+    rootCss?: string[]
     chapterOverride?: ChapterOverride
   } = {},
 ): Promise<Book[]> {
@@ -96,7 +95,7 @@ export async function resolveBooks(
       const contentDir = join(dir, 'content')
       const bookData = readBookData(dir)
       const bookConfig = await loadBookConfig(dir)
-      const components = { ...config.components, ...bookConfig?.components }
+      const components = { ...config.components, ...bookConfig?.config.components }
       const chapters = await readChapters(
         contentDir,
         components,
@@ -109,7 +108,7 @@ export async function resolveBooks(
       if (backfillBookData && bookData.title === undefined) {
         writeBookData(dir, { ...bookData, title })
       }
-      const Layout = bookConfig?.App ?? DefaultLayout
+      const Layout = bookConfig?.config.App ?? DefaultLayout
 
       return {
         slug,
@@ -127,6 +126,10 @@ export async function resolveBooks(
           order: typeof frontmatter.order === 'number' ? frontmatter.order : undefined,
         })),
         App: () => <Layout title={title} chapters={chapters} />,
+        // A colocated file is already picked up by the book-directory CSS scan
+        componentCss: mergeComponentCss(rootCss, bookConfig?.css ?? []).filter(
+          (path) => dirname(resolve(path)) !== resolve(dir),
+        ),
       }
     }),
   )
@@ -143,6 +146,10 @@ function capitalize(word: string): string {
 const LOCK_STALE_MS = 30_000
 const LOCK_WAIT_MS = 10_000
 const LOCK_RETRY_MS = 50
+
+// Test-observable signal that a caller just hit a held lock and is about to retry
+export const orderLockEvents = new EventEmitter()
+export const ORDER_LOCK_RETRY_EVENT = 'retry'
 
 // Atomic mkdir as a cross-process mutex against the backfill below
 export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise<T>): Promise<T> {
@@ -164,6 +171,7 @@ export async function withOrderLock<T>(contentDir: string, fn: () => T | Promise
       }
       if (Date.now() - start > LOCK_WAIT_MS)
         throw new Error(`Timed out acquiring order lock: ${contentDir}`)
+      orderLockEvents.emit(ORDER_LOCK_RETRY_EVENT, contentDir)
       await new Promise((resolveDelay) => setTimeout(resolveDelay, LOCK_RETRY_MS))
     }
   }

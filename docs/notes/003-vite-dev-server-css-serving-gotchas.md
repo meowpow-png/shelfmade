@@ -1,3 +1,12 @@
+---
+area: dev-server
+tags:
+  - vite
+  - css
+  - middleware
+  - ssr-external
+---
+
 # Note: Vite dev-server CSS serving gotchas
 
 ## Context

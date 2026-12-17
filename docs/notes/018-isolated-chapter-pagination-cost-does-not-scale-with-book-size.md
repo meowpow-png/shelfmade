@@ -1,3 +1,11 @@
+---
+area: live-preview
+tags:
+  - pagedjs
+  - performance
+  - profiling
+---
+
 # Note: Isolated chapter pagination cost does not scale with book size
 
 ## Context
