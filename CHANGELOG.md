@@ -43,26 +43,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Link from the visual editor back to the books page, in the topbar breadcrumb
 - Ability to rename books from their row menu on the books page
 - Empty state for books page when there are no books yet
-- Per-chapter pagination caching (book-wide page numbers and instant chapter switching)
-- Automatic browser reload when runtime assets change in dev
+- Per-chapter pagination caching (book-wide page numbers and instant chapter switching) (#10)
+- Automatic browser reload when runtime assets change in dev (#8)
 - Fade at the top and bottom of the chapter list when there's more to scroll to
 
 ### Changed
 
 - New book slugs no longer change if the book is renamed
 - Chapters start on a new page by default
-- Typing in a chapter no longer repaginates the whole book, fixing editor lag
-- Live preview shows only the chapter being edited, instead of the full book
+- Typing in a chapter no longer repaginates the whole book, fixing editor lag (#6)
+- Live preview shows only the chapter being edited, instead of the full book (#6)
 - Live preview no longer waits on the chapter save to update
 
 ### Fixed
 
-- Chapter navigation scrollbar
-- Stale runtime files being served during dev
+- Chapter navigation scrollbar (#1)
+- Stale runtime files being served during dev (#7)
+- Pagination crash on cold load with slow-loading images (#12)
 - Empty directories left behind in builds
 - Book-delete dialog showing the previous book's typed title
-- Blank lines at the top of a chapter not persisting on save
-- Same blank-line loss when renaming or reordering chapters
+- Blank lines at the top of a chapter not persisting on save (#11)
+- Same blank-line loss when renaming or reordering chapters (#13)
 - Frontmatter separator shown as editable body text
 - Frontmatter parsing breaking on hand-edited chapter files
 - Stale title flash on rename commit
