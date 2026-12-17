@@ -58,6 +58,7 @@ Read the matching file in `.github/ISSUE_TEMPLATE/` for the issue type being fil
 
 ### Body
 
+- Mirror the template's fields as `##` headers, regardless of issue type
 - Plain prose for narrative fields
 - Reproduction steps: numbered, concrete actions
 - Group detail into short bullet lists, don't thread it through sentences
