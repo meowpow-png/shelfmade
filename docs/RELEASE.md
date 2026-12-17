@@ -24,7 +24,7 @@
 
 - Internal refactors
 - Tests and CI
-- Dependency updates
+- Dependency updates, unless they fix a security vulnerability
 - Formatting and docs-only work, unless users are affected
 
 ## Prepare release
