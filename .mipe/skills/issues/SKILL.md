@@ -41,7 +41,7 @@ Keep it in sync live: update an issue's entry right away whenever its state chan
 
 ## Template fields
 
-Read `.github/ISSUE_TEMPLATE/bug_report.yml`. Mirror its fields as `##` headers in the body.
+Read the matching file in `.github/ISSUE_TEMPLATE/` for the issue type being filed
 
 ## Content rules
 
