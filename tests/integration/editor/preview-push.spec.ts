@@ -71,7 +71,8 @@ test('a preview response that resolves out of order never overwrites a newer one
   })
 
   await replaceContent(page, 'SequenceGuardMarkerA')
-  await expect.poll(() => requestCount).toBe(1)
+  // Waits for the held request itself, not a request count a split push could overshoot
+  await expect.poll(() => releaseFirst !== undefined).toBe(true)
 
   await replaceContent(page, 'SequenceGuardMarkerB')
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerB')
@@ -105,10 +106,11 @@ test('stale responses are dropped even after another stale one was already rejec
   })
 
   await replaceContent(page, 'SequenceGuardMarkerA')
-  await expect.poll(() => requestCount).toBe(1)
+  // Waits for the held request itself, not a request count a split push could overshoot
+  await expect.poll(() => release[0] !== undefined).toBe(true)
 
   await replaceContent(page, 'SequenceGuardMarkerB')
-  await expect.poll(() => requestCount).toBe(2)
+  await expect.poll(() => release[1] !== undefined).toBe(true)
 
   await replaceContent(page, 'SequenceGuardMarkerC')
   await expect.poll(() => displayFrameText(page)).toContain('SequenceGuardMarkerC')
@@ -148,13 +150,14 @@ test('a second push arriving mid-mount replaces a first one already coalesced, n
   })
 
   await replaceContent(page, 'CoalesceMarkerB')
-  await expect.poll(() => requestCount).toBe(1)
+  // Waits for the held request itself, not a request count a split push could overshoot
+  await expect.poll(() => release[0] !== undefined).toBe(true)
 
   await replaceContent(page, 'CoalesceMarkerC')
-  await expect.poll(() => requestCount).toBe(2)
+  await expect.poll(() => release[1] !== undefined).toBe(true)
 
   await replaceContent(page, 'CoalesceMarkerD')
-  await expect.poll(() => requestCount).toBe(3)
+  await expect.poll(() => release[2] !== undefined).toBe(true)
 
   // D must replace C's coalesced sequence, not just its html, or it gets dropped as stale
   const settledBefore = await mountPushesSettled(page)
