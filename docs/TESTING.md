@@ -19,7 +19,7 @@ Each type maps to its own Playwright project:
 
 - `unit` for unit-style tests
 - `chromium-pagination`/`firefox-pagination` for browser pagination tests
-- `chromium-integration`/`firefox-integration` for server-backed book integration tests
+- `chromium-integration`/`firefox-integration` for server-backed book integration tests that drive a browser, `integration` for server-backed specs that never request the `page` fixture
 - `build` for build and packaging tests
 
 Neither `unit` nor `build` project ever opens a browser, but both still run on Playwright rather than a separate runner like Vitest, so the whole suite stays on one runner and one config; see [rationale](./notes/024-playwright-over-vitest-rationale.md) for why.
@@ -51,9 +51,9 @@ If the constant lives in browser-only client code, wire it through the existing 
 
 ## Server-backed book integration tests
 
-Server-backed book tests run only in the dedicated Chromium and Firefox integration projects. Each project has one worker, so its server-backed tests run serially instead of competing with one another. The unit and pagination projects are unaffected and remain fully parallel.
+Server-backed book tests live under `tests/integration/`, matched by that directory's spec pattern. Each project has one worker, so its tests run serially instead of competing with one another. The unit and pagination projects are unaffected and remain fully parallel.
 
-The project configuration explicitly matches the chapter-reorder spec and all editor specs. When adding a server-backed book spec, add it to that matcher so it runs in the integration projects rather than the pagination or unit projects.
+Most of these specs run in the dedicated Chromium and Firefox integration projects, one real browser engine each. If a spec never requests the `page` fixture, tag each of its `test()` calls with `{ tag: '@no-browser' }` instead: Playwright fixtures are lazy, so it never actually launches a browser, and running it under both `chromium-integration` and `firefox-integration` would just repeat the same work twice. A tagged spec runs once, under the dedicated `integration` project, and is excluded from the two browser lanes.
 
 Use serial mode only when tests genuinely depend on order.
 
@@ -127,7 +127,7 @@ Prefer an event-driven wait over a fixed sleep: `expect.poll`, `page.waitForRequ
 | `npx playwright test <path-to-test.spec.ts>` | Anywhere             | Runs focused test; the Playwright config routes it by filename to its project |
 | `npm run test:unit`                          | Inside the container | Runs only the `unit` project                                                  |
 | `npm run test:pagination`                    | Inside the container | Runs `chromium-pagination` and `firefox-pagination`                           |
-| `npm run test:integration`                   | Inside the container | Runs `chromium-integration` and `firefox-integration`                         |
+| `npm run test:integration`                   | Inside the container | Runs `integration`, `chromium-integration`, and `firefox-integration`         |
 | `npm run test:build`                         | Inside the container | Runs only `build` project                                                     |
 | `just test`                                  | Host only            | Starts dedicated Playwright container and runs the full suite                 |
 | `just playwright npm run test:unit`          | Host only            | Runs a single layer through the dedicated container                           |
