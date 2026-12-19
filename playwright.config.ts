@@ -42,8 +42,15 @@ export default defineConfig({
       use: devices['Desktop Firefox'],
     },
     {
+      name: 'integration',
+      testMatch: integrationTests,
+      grep: /@no-browser/,
+      workers: 1,
+    },
+    {
       name: 'chromium-integration',
       testMatch: integrationTests,
+      grepInvert: /@no-browser/,
       workers: 1,
       use: {
         ...devices['Desktop Chrome'],
@@ -54,6 +61,7 @@ export default defineConfig({
     {
       name: 'firefox-integration',
       testMatch: integrationTests,
+      grepInvert: /@no-browser/,
       workers: 1,
       dependencies: process.env.CI ? [] : ['chromium-integration'],
       use: devices['Desktop Firefox'],
