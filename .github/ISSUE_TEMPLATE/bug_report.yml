@@ -45,8 +45,8 @@ body:
       options:
         - CLI build (shelfmade build)
         - PDF generation (shelfmade pdf)
-        - Dev server / visual editor (shelfmade dev)
-        - Not sure
+        - Development (shelfmade dev / shelfmade serve)
+        - Somewhere else
     validations:
       required: true
 
