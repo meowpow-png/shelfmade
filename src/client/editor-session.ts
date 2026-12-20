@@ -146,7 +146,7 @@ export function pushPreview(bookSlug: string, chapterSlug: string, content: stri
   // Reserved before the fetch so it reflects request order, not resolve order
   const sequence = getPreviewBridge().reserveSequence()
   // Lets the HMR-remount path defer to this live edit instead of racing it
-  getPreviewBridge().markLivePush()
+  getPreviewBridge().markLivePush(chapterSlug)
   return fetch(`/books/${bookSlug}/chapters/${chapterSlug}/preview`, {
     method: 'POST',
     body: content,

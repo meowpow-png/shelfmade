@@ -316,10 +316,12 @@ function scheduleMount(container: HTMLElement) {
 
   clearTimeout(hot.data.remountTimer)
   hot.data.remountTimer = setTimeout(() => {
-    // Defers to a recent live edit instead of racing it
+    const selectedSlug = getSelectedChapterStore().getSnapshot()
+    // Defers to the selected chapter's own recent live edit instead of racing it
     if (
-      Date.now() - getPreviewBridge().getLastLivePushAt() <
-      window.__SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__
+      selectedSlug !== undefined &&
+      Date.now() - getPreviewBridge().getLastLivePushAt(selectedSlug) <
+        window.__SHELFMADE_HMR_REMOUNT_SUPPRESS_WINDOW_MS__
     )
       return
     requestMount(container, undefined, getPreviewBridge().reserveSequence())

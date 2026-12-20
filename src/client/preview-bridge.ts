@@ -6,7 +6,8 @@ function createPreviewBridge() {
     (html: string, sequence: number, chapterSlug?: string, body?: string) => void
   >()
   let sequence = 0
-  let lastLivePushAt = 0
+  // Keyed per chapter so a live push in one chapter never suppresses another's remount
+  const lastLivePushAtBySlug = new Map<string, number>()
   return {
     subscribe(
       listener: (html: string, sequence: number, chapterSlug?: string, body?: string) => void,
@@ -23,11 +24,11 @@ function createPreviewBridge() {
       return ++sequence
     },
     // Marks a live-edit push only; the HMR-remount path defers to this instead of comparing sequence
-    markLivePush() {
-      lastLivePushAt = Date.now()
+    markLivePush(chapterSlug: string) {
+      lastLivePushAtBySlug.set(chapterSlug, Date.now())
     },
-    getLastLivePushAt(): number {
-      return lastLivePushAt
+    getLastLivePushAt(chapterSlug: string): number {
+      return lastLivePushAtBySlug.get(chapterSlug) ?? 0
     },
   }
 }
