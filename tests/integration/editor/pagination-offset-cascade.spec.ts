@@ -6,7 +6,8 @@ import {
   replaceContent,
 } from './pagination-helpers'
 
-const LONG_PADDING = Array(120).fill('A padding sentence added to force extra pages. ').join('')
+const LONG_PADDING =
+  Array(120).fill('A padding sentence added to force extra pages. ').join('') + 'PaddingTypedEnd'
 
 test('an edit that changes a chapter’s page count shifts every later chapter’s offset by that delta', async ({
   openBook,
@@ -34,7 +35,8 @@ test('an edit that changes a chapter’s page count shifts every later chapter�
   // Large edit: page count grows, so chapter two's offset must grow by the same delta
   await selectChapter('Chapter One')
   await replaceContent(page, `# The Harbour at Dawn\n\n${LONG_PADDING}`)
-  await expect.poll(() => displayFrameText(page)).toContain('padding sentence')
+  // Unique to the end of the typed text, so this can't pass on an early, still-typing prefix
+  await expect.poll(() => displayFrameText(page)).toContain('PaddingTypedEnd')
   const grownCount = await getOwnPageCount(page)
   expect(grownCount).toBeGreaterThan(smallEditCount)
 

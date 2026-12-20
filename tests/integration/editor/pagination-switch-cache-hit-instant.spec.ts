@@ -1,5 +1,12 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+
+import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
-import { displayFrameText, holdBackgroundPaginationFetch } from './pagination-helpers'
+import {
+  displayFrameText,
+  holdBackgroundPaginationFetch,
+  holdChaptersFetch,
+} from './pagination-helpers'
 
 test('switching to an already-cached chapter is not blocked behind an unrelated in-flight compute pass', async ({
   openBook,
@@ -27,4 +34,27 @@ test('switching to an already-cached chapter is not blocked behind an unrelated 
   // The held background pass still finishes its own caching, unaffected by the switch jumping ahead of it
   await selectChapter('Untitled chapter')
   await expect.poll(() => displayFrameText(page)).not.toMatch(/weather and the town/i)
+})
+
+test('switching to an already-cached chapter is not blocked behind the clean-buffer fallback fetch for an unrelated edit', async ({
+  openBook,
+  page,
+  sandbox,
+  selectChapter,
+}) => {
+  await openBook('field-notes')
+
+  const chaptersFetch = await holdChaptersFetch(page, 'field-notes')
+
+  const chapterFile = chapterPath(sandbox, 'field-notes', 'chapter-2.mdx')
+  const original = readFileSync(chapterFile, 'utf-8')
+  writeFileSync(chapterFile, `${original}\nUnrelatedExternalEdit\n`)
+
+  await expect.poll(chaptersFetch.wasSeen).toBe(true)
+
+  // Chapter Three is already cached, so this switch must not wait on the held fallback fetch
+  await selectChapter('Chapter Three')
+  await expect.poll(() => displayFrameText(page)).toMatch(/the lighthouse keeper's garden/i)
+
+  chaptersFetch.release()
 })

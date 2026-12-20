@@ -3,6 +3,7 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { EDITOR_SAVE_DEBOUNCE_MS } from '@/server/pages'
 import { chapterPath } from '../../book-sandbox'
 import { expect, test } from './test'
+import { displayFrameText } from './pagination-helpers'
 
 // Chapters disappear only by deleting their file on disk, not through an in-app action.
 
@@ -23,6 +24,8 @@ test('deleting the open chapter falls back selection to the first remaining chap
     'aria-current',
     'true',
   )
+
+  await expect.poll(() => displayFrameText(page)).toContain('Weather and the Town')
 })
 
 test('deleting the open chapter with an unsaved edit does not resurrect the file', async ({

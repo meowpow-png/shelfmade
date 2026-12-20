@@ -5,7 +5,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { ActivityBar } from '@/client/ActivityBar'
 import { ChapterNav } from '@/client/ChapterNav'
 import { getChaptersStore } from '@/client/chapters-store'
-import { type EditorChapter, flushPendingSave, splitFrontmatter } from '@/client/editor-session'
+import {
+  type EditorChapter,
+  flushPendingSave,
+  getActiveChapterBuffer,
+  pushPreview,
+  splitFrontmatter,
+} from '@/client/editor-session'
 import { getLiveSocket } from '@/client/live-socket'
 import { getPreviewBridge } from '@/client/preview-bridge'
 // Side-effect only - swaps the chrome CSS <link> hrefs in place on a runtime CSS edit
@@ -58,6 +64,12 @@ function notifyMountPushSettled() {
 
 const container = document.getElementById('book-root')
 
+// Seeds the default selection before the first mount so repaginate() never races ahead of it
+if (getSelectedChapterStore().getSnapshot() === undefined && window.__SHELFMADE_CHAPTERS__[0]) {
+  const initialChapter = window.__SHELFMADE_CHAPTERS__[0]
+  getSelectedChapterStore().set(initialChapter.slug, initialChapter.content)
+}
+
 if (container) {
   scheduleMount(container)
 }
@@ -67,8 +79,8 @@ const previewBridgeHot = import.meta.hot
 if (!previewBridgeHot?.data.previewBridgeWired) {
   if (previewBridgeHot) previewBridgeHot.data.previewBridgeWired = true
   // chapterSlug is the chapter this html was rendered for, not whatever's selected now
-  getPreviewBridge().subscribe((html, sequence, chapterSlug) => {
-    if (container) requestMount(container, html, sequence, false, chapterSlug)
+  getPreviewBridge().subscribe((html, sequence, chapterSlug, body) => {
+    if (container) requestMount(container, html, sequence, false, chapterSlug, body)
   })
 }
 
@@ -95,13 +107,6 @@ if (editorContainer) {
 const chaptersHot = import.meta.hot
 if (!chaptersHot?.data.chaptersWired) {
   if (chaptersHot) chaptersHot.data.chaptersWired = true
-  // Tracks each slug's last-seen body so an on-disk edit to an already-cached chapter is noticed.
-  // Frontmatter (e.g. a rename) is excluded since it never reaches the rendered preview.
-  let knownBodyBySlug = new Map(
-    getChaptersStore()
-      .getSnapshot()
-      .map((chapter) => [chapter.slug, splitFrontmatter(chapter.content).body]),
-  )
   getChaptersStore().subscribe(() => {
     const cache = getPaginationCache()
     const nextChapters = getChaptersStore().getSnapshot()
@@ -110,24 +115,22 @@ if (!chaptersHot?.data.chaptersWired) {
     )
 
     nextChapters.forEach((chapter) => {
-      const previousBody = knownBodyBySlug.get(chapter.slug)
-      const nextBody = nextBodyBySlug.get(chapter.slug)
-      if (!cache.has(chapter.slug)) {
+      // The open chapter's own buffer-aware branch owns its sync, not raw disk repagination
+      if (chapter.slug === getActiveChapterBuffer()?.chapterSlug) return
+      const entry = cache.get(chapter.slug)
+      if (!entry) {
         backgroundPaginateNewChapter(chapter.slug)
-      } else if (previousBody !== undefined && previousBody !== nextBody) {
-        // Selected chapter's own edit already repaginates via repaginate(); only catch up the rest
-        if (chapter.slug !== getSelectedChapterStore().getSnapshot()) {
-          cache.delete(chapter.slug)
-          backgroundPaginateNewChapter(chapter.slug)
-        }
+      } else if (entry.body !== nextBodyBySlug.get(chapter.slug)) {
+        // Checks the cache entry's own body, not selection, so a racing switch can't skip it
+        cache.delete(chapter.slug)
+        backgroundPaginateNewChapter(chapter.slug)
       }
     })
 
     // Mirrors discardEditorView(slug): a deleted chapter's own cache entry can't be served stale
-    knownBodyBySlug.forEach((_body, slug) => {
+    cache.forEach((_entry, slug) => {
       if (!nextBodyBySlug.has(slug)) cache.delete(slug)
     })
-    knownBodyBySlug = nextBodyBySlug
 
     // Covers create/delete/reorder/rename in one place, cheap even when nothing actually shifted
     propagateAllOffsets()
@@ -159,9 +162,51 @@ if (!chapterChangedHot?.data.chapterChangedWired) {
   getLiveSocket().on('shelfmade:chapter-changed', (payload) => {
     const { slug } = payload as { slug: string }
     if (slug !== window.__SHELFMADE_BOOK_SLUG__ || !container) return
-    scheduleMount(container)
-    // Refetches chapters so the editor pane and its conflict banner pick up the on-disk edit too
-    if (editorContainer) mountEditor(editorContainer, chapterNavContainer, activityBarContainer)
+    // Shared: feeds both the active chapter's own divergence check and the chaptersStore update below
+    const chaptersFetch = fetchChapters(window.__SHELFMADE_BOOK_SLUG__)
+
+    // Preview should reflect the editor buffer, not disk, while it holds unsynced content
+    const buffer = getActiveChapterBuffer()
+    const selectedSlug = getSelectedChapterStore().getSnapshot()
+    if (buffer) {
+      if (buffer.isDirty) {
+        // Unsynced edits always win over disk
+        pushPreview(buffer.bookSlug, buffer.chapterSlug, buffer.content)
+      } else {
+        // Clean buffer: a body change must surface the conflict banner, so only frontmatter is safe to push
+        chaptersFetch.then((chapters) => {
+          const fresh = chapters.find((chapter) => chapter.slug === buffer.chapterSlug)
+          if (!fresh) return
+          const freshFrontmatter = splitFrontmatter(fresh.content).frontmatter
+          const { frontmatter: bufferFrontmatter, body } = splitFrontmatter(buffer.content)
+          if (freshFrontmatter !== bufferFrontmatter) {
+            pushPreview(buffer.bookSlug, buffer.chapterSlug, freshFrontmatter + body)
+          }
+        })
+      }
+    } else if (selectedSlug === undefined) {
+      // Nothing selected client-side yet, so there's no known content to diff against
+      scheduleMount(container)
+    } else {
+      // No buffer yet: same frontmatter-safe push as a clean buffer, diffed against chaptersStore instead
+      const prior = getChaptersStore()
+        .getSnapshot()
+        .find((chapter) => chapter.slug === selectedSlug)
+      if (prior) {
+        chaptersFetch.then((chapters) => {
+          const fresh = chapters.find((chapter) => chapter.slug === selectedSlug)
+          if (!fresh) return
+          const freshFrontmatter = splitFrontmatter(fresh.content).frontmatter
+          const { frontmatter: priorFrontmatter, body } = splitFrontmatter(prior.content)
+          if (freshFrontmatter !== priorFrontmatter) {
+            pushPreview(window.__SHELFMADE_BOOK_SLUG__, selectedSlug, freshFrontmatter + body)
+          }
+        })
+      }
+    }
+
+    if (editorContainer)
+      mountEditor(editorContainer, chapterNavContainer, activityBarContainer, chaptersFetch)
   })
 }
 
@@ -197,7 +242,8 @@ function mountEditor(
   container: HTMLElement,
   chapterNavContainer: HTMLElement | null,
   activityBarContainer: HTMLElement | null,
-) {
+  chaptersFetch?: Promise<EditorChapter[]>,
+): Promise<void> {
   const hot = import.meta.hot
   const root = hot ? (hot.data.editorRoot ??= createRoot(container)) : createRoot(container)
   const chapterNavRoot = chapterNavContainer
@@ -216,13 +262,13 @@ function mountEditor(
     if (hot) hot.data.editorMounted = true
     getChaptersStore(window.__SHELFMADE_CHAPTERS__)
     renderEditor(root, chapterNavRoot, activityBarRoot)
-    return
+    return Promise.resolve()
   }
 
   // Covers edits made outside the editor
   const chaptersStore = getChaptersStore()
   const sequence = chaptersStore.reserveSequence()
-  fetchChapters(window.__SHELFMADE_BOOK_SLUG__).then((chapters) => {
+  return (chaptersFetch ?? fetchChapters(window.__SHELFMADE_BOOK_SLUG__)).then((chapters) => {
     chaptersStore.set(chapters, sequence)
     renderEditor(root, chapterNavRoot, activityBarRoot)
   })
@@ -291,11 +337,14 @@ interface QueuedMount {
   sequence: number
   isSwitch: boolean
   targetSlug: string | undefined
+  body: string | undefined
 }
 
 interface MountState {
   // The slug being computed right now, or undefined if nothing is mounting
   mountingSlug: string | undefined
+  // Slug order as of when mountingSlug started, so a later pairwise order check can detect a reorder mid-mount
+  mountingSlugOrder: string[]
   // A FIFO queue so a mount request already waiting is never overwritten by a later one
   pendingQueue: QueuedMount[]
   lastApplied: number
@@ -309,6 +358,7 @@ function getMountState(): MountState {
   const hot = import.meta.hot
   const initial: MountState = {
     mountingSlug: undefined,
+    mountingSlugOrder: [],
     pendingQueue: [],
     lastApplied: -1,
     appliedSequence: -1,
@@ -335,6 +385,8 @@ interface ChapterCacheEntry {
   displayStyles: HTMLStyleElement[]
   pageCount: number
   previewer: Previewer
+  // The body this entry was paginated from, for direct staleness checks
+  body: string
 }
 
 // Fallback cache for when there's no import.meta.hot
@@ -359,23 +411,43 @@ function computeChapterOffset(slug: string): number {
   return offset
 }
 
-// Only a preceding chapter's page count feeds into this one's offset
-function precedesInBookOrder(
+function precedesInOrder(
+  slugs: string[],
   mountingSlug: string | undefined,
   targetSlug: string | undefined,
 ): boolean {
   if (!mountingSlug || !targetSlug) return false
-  const slugs = getChaptersStore()
-    .getSnapshot()
-    .map((chapter) => chapter.slug)
   const mountingIndex = slugs.indexOf(mountingSlug)
   const targetIndex = slugs.indexOf(targetSlug)
   return mountingIndex !== -1 && targetIndex !== -1 && mountingIndex < targetIndex
 }
 
+function currentSlugOrder(): string[] {
+  return getChaptersStore(window.__SHELFMADE_CHAPTERS__)
+    .getSnapshot()
+    .map((chapter) => chapter.slug)
+}
+
+// Only a preceding chapter's page count feeds into this one's offset
+function precedesInBookOrder(
+  mountingSlug: string | undefined,
+  targetSlug: string | undefined,
+): boolean {
+  return precedesInOrder(currentSlugOrder(), mountingSlug, targetSlug)
+}
+
 // Swaps just the page token, leaving every other counter the same rule reset untouched
 function withPageOffset(counterReset: string, offset: number): string {
   return counterReset.replace(/\bpage\s+-?\d+/, `page ${offset}`)
+}
+
+// Reads chaptersStore for the body since this call site has no exact source text of its own
+function chapterStoreBody(slug: string): string {
+  return splitFrontmatter(
+    getChaptersStore()
+      .getSnapshot()
+      .find((chapter) => chapter.slug === slug)?.content ?? '',
+  ).body
 }
 
 // Run before pages/its stylesheet are detached, so the live cascade's other counters are still readable
@@ -386,11 +458,12 @@ function cacheChapterPagination(
   displayStyles: HTMLStyleElement[],
   pageCount: number,
   previewer: Previewer,
+  body: string, // must be the exact source this pass rendered, not derived, for the staleness check above
 ) {
   const cache = getPaginationCache()
   // Safe to destroy only now: this slug's own prior entry is being replaced, so nothing else holds its pages
   cache.get(slug)?.previewer.chunker.removePages()
-  cache.set(slug, { pages, displayStyles, pageCount, previewer })
+  cache.set(slug, { pages, displayStyles, pageCount, previewer, body })
   const resolved = computeWin.getComputedStyle(pages).counterReset
   pages.style.setProperty('counter-reset', withPageOffset(resolved, computeChapterOffset(slug)))
   notifyChapterRepaginated(slug)
@@ -550,6 +623,7 @@ async function paginateChapterIntoCache(
     displayStyles,
     newPreviewer.chunker.pages.length,
     newPreviewer,
+    chapterStoreBody(slug),
   )
 
   // Silences each page's resize observer without removing its element, which removePages() would do and gut the cache
@@ -598,9 +672,18 @@ function queueComputeWork<T>(work: () => Promise<T>): Promise<T> {
 // Non-blocking: a brand-new chapter gets a cache entry without the user waiting on it
 function backgroundPaginateNewChapter(slug: string) {
   if (!container) return
-  queueComputeWork(() => paginateNewChapterWork(container, slug)).catch((error: unknown) =>
-    console.error(`Failed to background-paginate new chapter "${slug}":`, error),
-  )
+  // Re-propagates once this chapter's new page count actually lands, not just at dispatch time
+  queueComputeWork(() => paginateNewChapterWork(container, slug))
+    .then(() => {
+      propagateAllOffsets()
+      // Re-runs the switch in case it landed on the now-stale pages this was computing
+      if (container && slug === getSelectedChapterStore().getSnapshot()) {
+        requestMount(container, getLastFullBookHtml(), getPreviewBridge().reserveSequence(), true)
+      }
+    })
+    .catch((error: unknown) =>
+      console.error(`Failed to background-paginate new chapter "${slug}":`, error),
+    )
 }
 
 async function paginateNewChapterWork(container: HTMLElement, slug: string) {
@@ -616,12 +699,20 @@ async function paginateNewChapterWork(container: HTMLElement, slug: string) {
   await paginateChapterIntoCache(computeDoc, computeWin, chapterSection, slug)
 }
 
+// Reveals the book root and its display frame; harmless to call again once already visible
+function revealContainer(container: HTMLElement, displayFrame: HTMLIFrameElement) {
+  // display:block avoids default inline's baseline descender gap, which overflowed the page
+  displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
+  container.style.visibility = ''
+}
+
 // A cache-hit switch needs no compute-frame work, so it skips the shared queue and applies directly
 function applyCachedSwitch(container: HTMLElement, entry: ChapterCacheEntry, sequence: number) {
   getDisplayFrame(container)
     .then((displayFrame) => {
       if (!claimDisplayApplication(sequence)) return
       swapIntoDisplay(displayFrame.contentDocument!, entry.pages, entry.displayStyles)
+      revealContainer(container, displayFrame)
     })
     .finally(notifyMountPushSettled)
 }
@@ -633,6 +724,7 @@ function requestMount(
   sequence: number,
   isSwitch = false,
   targetSlug?: string,
+  body?: string,
 ) {
   const state = getMountState()
 
@@ -644,11 +736,14 @@ function requestMount(
 
   const selectedSlug = getSelectedChapterStore().getSnapshot()
 
-  // Skip the fast path if the in-flight chapter precedes this one, since its offset isn't final yet
+  const precedesNow = precedesInBookOrder(state.mountingSlug, selectedSlug)
+  // Skip the fast path if the in-flight chapter precedes this one, or a reorder flipped that relationship mid-mount
   if (
     isSwitch &&
     state.mountingSlug !== selectedSlug &&
-    !precedesInBookOrder(state.mountingSlug, selectedSlug)
+    (state.mountingSlug === undefined ||
+      precedesInOrder(state.mountingSlugOrder, state.mountingSlug, selectedSlug) === precedesNow) &&
+    !precedesNow
   ) {
     const cachedEntry = selectedSlug ? getPaginationCache().get(selectedSlug) : undefined
     if (cachedEntry) {
@@ -658,12 +753,13 @@ function requestMount(
   }
 
   if (state.mountingSlug !== undefined) {
-    state.pendingQueue.push({ html, sequence, isSwitch, targetSlug })
+    state.pendingQueue.push({ html, sequence, isSwitch, targetSlug, body })
     return
   }
 
   state.mountingSlug = targetSlug ?? selectedSlug
-  queueComputeWork(() => mount(container, html, sequence, targetSlug)).finally(() => {
+  state.mountingSlugOrder = currentSlugOrder()
+  queueComputeWork(() => mount(container, html, sequence, targetSlug, body)).finally(() => {
     state.mountingSlug = undefined
     notifyMountPushSettled()
     // Drain past any queued items that went stale while this mount was in flight
@@ -673,7 +769,7 @@ function requestMount(
         notifyMountPushSettled()
         continue
       }
-      requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug)
+      requestMount(container, next.html, next.sequence, next.isSwitch, next.targetSlug, next.body)
       break
     }
   })
@@ -684,16 +780,15 @@ async function mount(
   html: string | undefined,
   sequence: number,
   targetSlug?: string,
+  body?: string,
 ) {
   const [computeFrame, displayFrame] = await Promise.all([
     getComputeFrame(container),
     getDisplayFrame(container),
   ])
 
-  await repaginate(computeFrame, displayFrame, sequence, html, targetSlug)
-  // display:block avoids default inline's baseline descender gap, which overflowed the page
-  displayFrame.style.cssText = 'display: block; width: 100%; height: 100%; border: 0;'
-  container.style.visibility = ''
+  const displayed = await repaginate(computeFrame, displayFrame, sequence, html, targetSlug, body)
+  if (displayed) revealContainer(container, displayFrame)
 }
 
 // Paginates in the hidden compute frame then moves the result to the display frame; pushedHtml skips the fetch
@@ -703,7 +798,8 @@ async function repaginate(
   sequence: number,
   pushedHtml?: string,
   targetSlug?: string,
-) {
+  pushedBody?: string,
+): Promise<boolean> {
   const computeDoc = computeFrame.contentDocument!
   const computeWin = computeFrame.contentWindow as unknown as PreviewWindow
   const displayDoc = displayFrame.contentDocument!
@@ -735,20 +831,27 @@ async function repaginate(
     await populateChapterCache(computeDoc, computeWin, content)
   }
 
+  // No chapter selected yet: nothing to show, so stop here instead of rendering the whole book
+  if (!effectiveSlug) {
+    debug('repaginate-total %dms', performance.now() - repaginateStart)
+    return false
+  }
+
   // Scopes pagination to the chapter being edited/viewed, not the whole book
-  const cachedEntry = effectiveSlug ? cache.get(effectiveSlug) : undefined
+  const cachedEntry = cache.get(effectiveSlug)
 
   if (coldLoad && cachedEntry) {
-    if (effectiveSlug === selectedSlug && claimDisplayApplication(sequence)) {
+    const displayed = effectiveSlug === selectedSlug && claimDisplayApplication(sequence)
+    if (displayed) {
       swapIntoDisplay(displayDoc, cachedEntry.pages, cachedEntry.displayStyles)
     }
     debug('repaginate-total %dms', performance.now() - repaginateStart)
-    return
+    return displayed
   }
 
-  const chapterSection = effectiveSlug
-    ? content.querySelector<HTMLElement>(`[data-chapter-slug="${CSS.escape(effectiveSlug)}"]`)
-    : null
+  const chapterSection = content.querySelector<HTMLElement>(
+    `[data-chapter-slug="${CSS.escape(effectiveSlug)}"]`,
+  )
   const previewContent: Node = chapterSection ?? content
 
   disableResizeObserver(computeWin)
@@ -766,14 +869,14 @@ async function repaginate(
   const pages = renderTarget.firstElementChild as HTMLElement | null
   if (!pages) {
     renderTarget.remove()
-    return
+    return false
   }
 
-  // A whole-book pass with no chapter selected yet owns no cache slot, so it needs its own cleanup path
-  const cached = Boolean(effectiveSlug && chapterSection)
+  // A pass whose slug no longer matches any chapter section owns no cache slot, so it needs its own cleanup path
+  const cached = Boolean(chapterSection)
 
   // Overwrites only this slug's entry, so an edit can't leave any other chapter's cache stale
-  if (effectiveSlug && chapterSection) {
+  if (chapterSection) {
     cacheChapterPagination(
       computeWin,
       effectiveSlug,
@@ -781,6 +884,7 @@ async function repaginate(
       newPreviewer.polisher.inserted,
       newPreviewer.chunker.pages.length,
       newPreviewer,
+      pushedBody ?? chapterStoreBody(effectiveSlug),
     )
     // This chapter's own page count may have just changed, shifting every later chapter's start page
     propagateAllOffsets()
@@ -801,6 +905,7 @@ async function repaginate(
   // Detached now rather than deferred, so the compute frame's <head> never accumulates a superseded pass's styles
   newPreviewer.polisher.inserted.forEach((style) => style.remove())
   debug('repaginate-total %dms', performance.now() - repaginateStart)
+  return displayed
 }
 
 // Cached on hot.data under HMR so edits reuse the same booted pagedjs instance

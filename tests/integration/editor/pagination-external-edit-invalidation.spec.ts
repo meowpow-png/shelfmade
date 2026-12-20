@@ -6,7 +6,8 @@ import { chapterRepaginationCount, displayFrameText, getPageOffset } from './pag
 
 const LONG_PADDING = Array(120).fill('A padding sentence added to force extra pages. ').join('')
 
-test('switching to a non-selected chapter edited on disk shows the edit, not the stale cache', async ({
+test('switching to a non-selected chapter edited on disk surfaces the banner, then shows the edit after loading it', async ({
+  chapter,
   openBook,
   page,
   selectChapter,
@@ -25,6 +26,13 @@ test('switching to a non-selected chapter edited on disk shows the edit, not the
   writeFileSync(chapterFile, original.replace("The Lighthouse Keeper's Garden", 'A New Heading'))
 
   await selectChapter('Chapter Three')
+
+  // Edited while hidden, so reselecting it must surface a banner rather than silently loading the new content
+  const selectedChapter = chapter('Chapter Three')
+  await expect(selectedChapter.locator('.editor-conflict-banner')).toBeVisible()
+  expect(await displayFrameText(page)).not.toContain('A New Heading')
+
+  await selectedChapter.getByRole('button', { name: 'Load external changes' }).click()
 
   // Waits for the actual cache write rather than polling display text for the chain to finish
   await expect

@@ -73,6 +73,9 @@ async function restoreDir(
   pristineDir: string,
   actualDir: string,
   onExtra: (file: string) => void | Promise<void> = (file) => rmSync(join(actualDir, file)),
+  // A raw cpSync can race the next test's navigation before Vite's watcher notices; mirrors onExtra's route-based avoidance
+  onMismatch: (file: string) => void | Promise<void> = (file) =>
+    cpSync(join(pristineDir, file), join(actualDir, file)),
 ) {
   const pristineFiles = new Set(listFiles(pristineDir))
   const actualFiles = listFiles(actualDir)
@@ -85,7 +88,7 @@ async function restoreDir(
     const pristinePath = join(pristineDir, file)
     const actualPath = join(actualDir, file)
     if (!existsSync(actualPath) || !readFileSync(actualPath).equals(readFileSync(pristinePath)))
-      cpSync(pristinePath, actualPath)
+      await onMismatch(file)
   }
 
   // Confirms onExtra and the restore above actually landed, rather than trusting them silently
@@ -107,21 +110,33 @@ async function restoreDir(
 // Books opened since the last reset; only these could have been left dirty by the previous test
 const touchedBooks = new Set<string>()
 
-// A raw unlink can race the next test's navigation before Vite's watcher notices; the delete route avoids that
+// A raw unlink/write can race the next test's navigation before Vite's watcher notices; the save/delete routes avoid that
 async function reconcileBook(
   bookSlug: string,
   sandbox: BookSandbox,
   editorBaseURL: string,
   request: APIRequestContext,
 ) {
+  const bookDir = join(sandbox.root, 'books', bookSlug)
   await restoreDir(
     join(SAMPLE_BOOK, 'books', bookSlug),
-    join(sandbox.root, 'books', bookSlug),
+    bookDir,
     async (file) => {
       const chapterMatch = /^content[/\\](chapter-\d+)\.mdx$/.exec(file)
       if (chapterMatch)
         await request.delete(`${editorBaseURL}/books/${bookSlug}/chapters/${chapterMatch[1]}`)
-      else rmSync(join(sandbox.root, 'books', bookSlug, file))
+      else rmSync(join(bookDir, file))
+    },
+    async (file) => {
+      const actualPath = join(bookDir, file)
+      const chapterMatch = /^content[/\\](chapter-\d+)\.mdx$/.exec(file)
+      // The save route can only rewrite an existing file; a deleted one needs a plain recreate
+      if (chapterMatch && existsSync(actualPath)) {
+        const pristineContent = readFileSync(join(SAMPLE_BOOK, 'books', bookSlug, file), 'utf-8')
+        await request.put(`${editorBaseURL}/books/${bookSlug}/chapters/${chapterMatch[1]}`, {
+          data: pristineContent,
+        })
+      } else cpSync(join(SAMPLE_BOOK, 'books', bookSlug, file), actualPath)
     },
   )
 }

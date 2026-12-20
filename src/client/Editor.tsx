@@ -46,7 +46,7 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
       selectedChapterStore.getSnapshot() === selectedSlug &&
       !chapters.some((chapter) => chapter.slug === selectedSlug)
     ) {
-      selectedChapterStore.set(fallback.slug)
+      selectedChapterStore.set(fallback.slug, fallback.content)
     }
     // selectedChapterStore is stable, not a render input
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,17 +105,21 @@ export function Editor({ bookSlug, saveDebounceMs, previewDebounceMs }: EditorPr
       lastSynced: selectedChapter.content,
       bookSlug,
     }
-    // First mount's cached view is seeded from this content, so compare against the page's original snapshot instead
-    const initialContent = window.__SHELFMADE_CHAPTERS__.find(
-      (chapter) => chapter.slug === selectedChapter.slug,
-    )?.content
-    const racedBeforeFirstMount =
-      !previous && initialContent !== undefined && initialContent !== selectedChapter.content
+    // Content captured when this chapter was selected, so an edit landing before this mount isn't missed
+    const selectionContent = selectedChapterStore.getSelectionContent(selectedChapter.slug)
+    const racedBeforeMount =
+      selectionContent !== undefined && selectionContent !== selectedChapter.content
     const staleCachedView =
       cachedView !== undefined && cachedView.state.doc.toString() !== fresh.body
-    conflictStore.set(
-      racedBeforeFirstMount || staleCachedView ? selectedChapter.content : undefined,
-    )
+    conflictStore.set(racedBeforeMount || staleCachedView ? selectedChapter.content : undefined)
+    // Pagination may have repainted this chapter from disk while it sat inactive, so resync the preview here
+    if (staleCachedView) {
+      pushPreview(
+        bookSlug,
+        selectedChapter.slug,
+        fresh.frontmatter + cachedView.state.doc.toString(),
+      )
+    }
     // activeChapterRef/saveTimerRef/conflictStore/saveChapterNow are stable, not render inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedChapter])

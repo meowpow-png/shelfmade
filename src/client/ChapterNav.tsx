@@ -78,13 +78,15 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
 
   function cancelRename(chapterSlug: string) {
     setRenamingSlug(undefined)
-    if (renameSelects) store.set(chapterSlug)
+    const content = chapters.find((chapter) => chapter.slug === chapterSlug)?.content
+    if (renameSelects && content !== undefined) store.set(chapterSlug, content)
   }
 
   // Empty title: skip the write, the default title created server-side is already on disk
   function commitRename(chapterSlug: string, title: string) {
     setRenamingSlug(undefined)
-    if (renameSelects) store.set(chapterSlug)
+    const content = chapters.find((chapter) => chapter.slug === chapterSlug)?.content
+    if (renameSelects && content !== undefined) store.set(chapterSlug, content)
     const trimmed = title.trim()
     if (trimmed === '') return
 
@@ -128,7 +130,7 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
       const index = chapters.findIndex((chapter) => chapter.slug === chapterSlug)
       const remaining = chapters.filter((chapter) => chapter.slug !== chapterSlug)
       const fallback = remaining[index - 1] ?? remaining[0]
-      if (fallback) store.set(fallback.slug)
+      if (fallback) store.set(fallback.slug, fallback.content)
     }
     discardEditorView(chapterSlug)
 
@@ -195,7 +197,7 @@ export function ChapterNav({ bookSlug }: ChapterNavProps) {
                         type="button"
                         className="chapter-nav-item"
                         aria-current={chapter.slug === selectedSlug}
-                        onClick={() => store.set(chapter.slug)}
+                        onClick={() => store.set(chapter.slug, chapter.content)}
                       >
                         {chapter.title}
                       </button>

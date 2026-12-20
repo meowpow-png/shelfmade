@@ -81,6 +81,28 @@ export function getActiveChapterCell(): { current: ActiveChapter | undefined } {
   return (moduleActiveChapterCell ??= { current: undefined })
 }
 
+export interface ActiveChapterBuffer {
+  bookSlug: string
+  chapterSlug: string
+  content: string
+  isDirty: boolean
+}
+
+// undefined only when no chapter is open yet or its view hasn't mounted
+export function getActiveChapterBuffer(): ActiveChapterBuffer | undefined {
+  const active = getActiveChapterCell().current
+  if (!active) return undefined
+  const view = getEditorViewCache().get(active.slug)
+  if (!view) return undefined
+  const body = view.state.doc.toString()
+  return {
+    bookSlug: active.bookSlug,
+    chapterSlug: active.slug,
+    content: active.frontmatter + body,
+    isDirty: body !== splitFrontmatter(active.lastSynced).body,
+  }
+}
+
 let moduleSaveTimerCell: { current: ReturnType<typeof setTimeout> | undefined } | undefined
 
 export function getSaveTimerCell(): { current: ReturnType<typeof setTimeout> | undefined } {
@@ -132,7 +154,7 @@ export function pushPreview(bookSlug: string, chapterSlug: string, content: stri
     .then((response) => response.text())
     .then((html) => {
       debug('preview-fetch %dms', performance.now() - start)
-      getPreviewBridge().push(html, sequence, chapterSlug)
+      getPreviewBridge().push(html, sequence, chapterSlug, splitFrontmatter(content).body)
     })
     .catch((error: unknown) =>
       console.error(`Failed to render preview for "${chapterSlug}":`, error),

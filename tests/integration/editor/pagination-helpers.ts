@@ -82,6 +82,25 @@ export async function stylesheetLoadedIn(
   )
 }
 
+// Holds the chapters refetch the clean-buffer fallback issues, so a test can land a switch while it's still in flight
+export async function holdChaptersFetch(page: Page, bookSlug: string) {
+  let releaseChaptersFetch!: () => void
+  const chaptersFetchHeld = new Promise<void>((resolve) => {
+    releaseChaptersFetch = resolve
+  })
+  let chaptersFetchSeen = false
+  await page.route(`**/${bookSlug}-chapters`, async (route) => {
+    chaptersFetchSeen = true
+    await chaptersFetchHeld
+    await route.continue()
+  })
+
+  return {
+    release: () => releaseChaptersFetch(),
+    wasSeen: () => chaptersFetchSeen,
+  }
+}
+
 // Holds a live chapter edit's own preview fetch, so a test can force it to queue behind other compute work deterministically
 export async function holdOwnPreviewFetch(page: Page) {
   let releasePreviewFetch!: () => void

@@ -205,6 +205,7 @@ test('the HMR-triggered remount still fires once there is no recent live push to
   selectChapter,
 }) => {
   await openBook('field-notes')
+  // Edits chapter-3 below, not the active chapter, to avoid the conflict-banner case
   await selectChapter('Chapter Two')
 
   let previewBodyRequests = 0
@@ -213,7 +214,7 @@ test('the HMR-triggered remount still fires once there is no recent live push to
     await route.continue()
   })
 
-  const chapterFile = chapterPath(sandbox, 'field-notes', 'chapter-2.mdx')
+  const chapterFile = chapterPath(sandbox, 'field-notes', 'chapter-3.mdx')
   const original = readFileSync(chapterFile, 'utf-8')
   writeFileSync(chapterFile, `${original}\nExternally appended paragraph.\n`)
 
